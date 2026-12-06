@@ -24,6 +24,7 @@ data/raw/**/*
 data/external/*
 !data/external/.keep
 !data/external/README.md
+!data/external/research_*.csv
 
 # ---------------------------------------------------------------------------
 # Generated outputs: rebuilt by `python run.py build`. The dashboard contains

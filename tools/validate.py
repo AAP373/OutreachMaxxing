@@ -150,6 +150,24 @@ def main():
     canon = Counter(a["alias"] for a in al)
     check("each alias maps to exactly one canonical company", all(v == 1 for v in canon.values()))
 
+    # 9 exclusions and duplicates
+    import re as _re
+    pats = [_re.compile(r["pattern"], _re.I) for r in rows(os.path.join(ROOT, "data", "reference", "non_company_names.csv"))]
+    leaked = [m["name"] for m in master if any(p.search(m["name"].strip()) for p in pats)]
+    check("no non-company row (totals, 'Off Campus') appears in the master", not leaked, f"{leaked[:5]}")
+    peer = rows(os.path.join(OUT, "datasets", "peer_rows_normalised.csv"))
+    dup_rows = [r for r in peer if "exact_duplicate" in (r["flags"] or "")]
+    dup_with_offers = [r for r in dup_rows if r["offers"] not in ("", None)]
+    check("exact duplicate peer rows carry no offers (counted once)", not dup_with_offers, f"{len(dup_rows)} duplicates, {len(dup_with_offers)} still carrying offers")
+
+    # 10 external facts: every verified fact names its source and URL; no fact without a verification state
+    import glob as _glob
+    facts = [r for f in _glob.glob(os.path.join(ROOT, "data", "external", "research_*.csv")) for r in rows(f)]
+    unver = [f"{r['company']}/{r['field']}" for r in facts if r.get("verification") == "verified" and not (r.get("url", "").startswith("http") and r.get("source"))]
+    check("every verified external fact has a source and URL", not unver, f"{len(facts)} facts; {unver[:5]}")
+    nostate = [f"{r['company']}/{r['field']}" for r in facts if not r.get("verification")]
+    check("every external fact has a verification state", not nostate, f"{nostate[:5]}")
+
     with open(os.path.join(OUT, "dq", "validation_checks.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["check", "result", "detail"]); w.writeheader(); w.writerows(checks)
 

@@ -379,7 +379,8 @@ function scoreOf(comp) {
 }
 function rescore() {
   for (const c of D.companies) { const r = scoreOf(c.comp); c.s = r.s; c.cf = r.cf; }
-  const arr = [...D.companies].sort((a, b) => b.s - a.s || b.cf - a.cf || a.n.localeCompare(b.n));
+  const lc = c => c.n.toLowerCase();  // same tie-break as the Python build: score, confidence, name
+  const arr = [...D.companies].sort((a, b) => b.s - a.s || Math.round(b.cf * 1000) - Math.round(a.cf * 1000) || (lc(a) < lc(b) ? -1 : lc(a) > lc(b) ? 1 : 0));
   arr.forEach((c, i) => c.r = i + 1);
 }
 function statusChip(ms) {

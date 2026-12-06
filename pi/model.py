@@ -229,6 +229,8 @@ def score_all(cfg, companies):
     total_w = sum(W.values())
     for c in companies.values():
         num = den = known_w = 0.0
+        # components are stored at 4 dp (what the dashboard receives), so Python and the page compute identically
+        c["components"] = {k: (None if v is None else round(v, 4)) for k, v in c["components"].items()}
         for comp in COMPONENTS:
             v = c["components"].get(comp)
             w = W.get(comp, 0)
@@ -237,7 +239,7 @@ def score_all(cfg, companies):
                     num += w * priors[comp]; den += w
             else:
                 num += w * v; den += w; known_w += w
-        c["score"] = round(100 * num / den, 1) if den else 0.0
+        c["score"] = math.floor(1000 * num / den + 0.5) / 10 if den else 0.0  # half-up, same as JS Math.round
         c["confidence"] = round(known_w / total_w, 3) if total_w else 0.0
     ranked = sorted(companies.values(), key=lambda c: (-c["score"], -c["confidence"], c["name"].lower()))
     for i, c in enumerate(ranked, 1):

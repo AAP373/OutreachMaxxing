@@ -26,6 +26,9 @@ def frames(path):
 
 
 def main():
+    mp = os.path.join(ROOT, "audit", "source_manifest.csv")
+    # hand-entered columns (received, replaces_or_supplements, owner) survive a rerun
+    prev = {r["file"]: r for r in csv.DictReader(open(mp, encoding="utf-8"))} if os.path.exists(mp) else {}
     man, md = [], ["# Source profile", f"Generated {datetime.datetime.now():%Y-%m-%d %H:%M}. Raw headers as found; % = share of rows with a real value.\n"]
     for path in sorted(glob.glob(os.path.join(RAW, "*", "*"))):
         if os.path.basename(path).startswith("."):
@@ -52,8 +55,10 @@ def main():
             md.append("")
         man.append({"source_type": src, "file": os.path.basename(path), "sha256_16": sha(path), "bytes": st.st_size,
                     "modified": datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"),
-                    "sheets_rows": "; ".join(sheets), "received": "2026-12-05 (chat upload)",
-                    "replaces_or_supplements": "initial load", "owner": "TO CONFIRM"})
+                    "sheets_rows": "; ".join(sheets),
+                    "received": prev.get(os.path.basename(path), {}).get("received") or datetime.date.today().isoformat(),
+                    "replaces_or_supplements": prev.get(os.path.basename(path), {}).get("replaces_or_supplements") or "TO CONFIRM",
+                    "owner": prev.get(os.path.basename(path), {}).get("owner") or "TO CONFIRM"})
     os.makedirs(os.path.join(ROOT, "audit"), exist_ok=True)
     with open(os.path.join(ROOT, "audit", "source_manifest.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(man[0])); w.writeheader(); w.writerows(man)
