@@ -1,0 +1,48 @@
+# Change log
+
+Every change is also in git (`git log`, `git diff f864e3f..HEAD`). Issue IDs refer to `audit/issue_register.csv`.
+
+## v0.2 — 6 Dec 2026 (audit and repair)
+
+### Data handling
+- Raw exports moved to `data/raw/original/` and never written to; SHA-256 manifest in `audit/source_manifest.csv` (DQ-001). The data-quality report re-checks the hashes on every run.
+- Non-company rows (peer totals, "Off Campus") excluded through `data/reference/non_company_names.csv` and logged, not deleted (DQ-015).
+- Exact duplicate peer rows flagged; their offers counted once (DQ-014).
+- Every exception written to `out/dq/exceptions.csv` with file, sheet, row and action.
+- Normalised datasets written to `out/datasets/` (MIT drives, internship, peer rows, company identity, company domains).
+
+### Identity
+- `data/aliases.csv` (v0.1) superseded → kept as `audit/superseded_aliases_v0.1.csv`.
+- New `pi/domains.py`: company domains from website, contact e-mails, and logo URLs only when the domain matches the name (DQ-003).
+- New `tools/review_aliases.py`: proposes SAME / DIFFERENT / UNRESOLVED with evidence; preserves human decisions; writes `data/reference/aliases.csv` (23 approved) and `alias_review.csv` (361 unresolved) (DQ-002, DQ-004).
+- Name key: legal suffixes always stripped; descriptive ones kept when the rest is ≤ 3 characters ("L&T Technology Services" ≠ "L&T"); "India" stripped; display name prefers proper capitalisation (DQ-005).
+
+### Parsing
+- `parse_comp()` returns status, low/high/point, currency, period, components and prior-year values (DQ-006 to DQ-008).
+- CTC 0 = not disclosed (policy switch); stipend-sized CTC excluded and listed in `out/dq/mit_salary_exceptions.csv`; CTC > 1 Cr flagged.
+- Branch, role, offer-code and college mappings moved from code/config to `data/reference/*.csv` with a status per row; unknown tokens stay unknown (DQ-010, DQ-019, DQ-020).
+
+### Sources
+- Calling sheet: fill-down only with a matching e-mail domain; multi-number phone cells split; shared phones and unmatched calls logged with masked numbers (DQ-021, DQ-022).
+- CRM: most advanced status per company and batch; repeats listed in `out/dq/crm_reconciliation.csv` (DQ-023).
+- Peers: college names canonicalised (`colleges.csv`); season recorded per row; historical / no-season flags.
+
+### Model and profiles
+- Policy block in `config.yaml` (archived drives, competitions, CTC 0, current peer seasons, MIT complete batch).
+- Peer demand weights current-season evidence 1.0, older or unknown 0.5.
+- "Where we take a hit": MIT 2026 vs peer seasons 2025–2026, median of per-college shares, coverage thresholds (DQ-016, DQ-017).
+- Neutral fill shrunk towards 0.5 (`prior_shrinkage_k: 30`) (DQ-025).
+- Components stored at 4 dp, half-up rounding; dashboard uses the same tie-break → page and CSV agree exactly (DQ-026).
+- Ranking weights unchanged.
+
+### External data
+- 31 researched facts for 10 companies with source, URL, period and verification state (`data/external/research_2026-12-06.csv`) (DQ-027).
+- Fact schema adds `period`, `verification`, `note`; "not found / not researched / conflicting" kept as status, never as a value.
+
+### Dashboard
+- Hit tab: basis card, per-college counts, current-season missing list. Data health tab: build ID, identity review with filter, exceptions, peer coverage. Evidence drawer: domain, flags, verification and period on facts, peer season chips.
+
+### Tooling and tests
+- `tools/audit_sources.py`, `tools/validate.py` (28 checks), `tools/test_dashboard.py` (29 browser checks), `tools/dq_report.py`, `tests/test_parsers.py` (11 tests).
+- Build ID = time + git revision + input hash, shown in the dashboard and `out/data_health.json`.
+- Templates: MIT results (per company and batch), external facts, alumni evidence, peer-college rows.

@@ -1,0 +1,2 @@
+company,alumni_count,count_type,evidence_source,source_url,retrieved_on,entered_by,notes
+EXAMPLE Company (delete row),12,lower bound,MAHE alumni office list / LinkedIn school page 'Where they work' filter,https://...,2026-12-06,coordinator initials,"Counts only, no names or profiles"

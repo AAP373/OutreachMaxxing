@@ -1,0 +1,94 @@
+# Placement Intelligence pipeline — configuration
+# Everything a coordinator might want to tune lives here. No code changes needed.
+
+college: "MIT Manipal"
+
+# Which MIT batch is "current" for outreach, and which is the comparison batch
+# for the re-approach list (companies that came for `previous` but not `current`).
+batches:
+  current: 2027          # placements season running now
+  previous: 2026         # last completed season
+  internship: 2028       # internship season running now (early: few drives yet)
+
+# Where raw exports are dropped. Every file matching a glob is read; duplicates
+# are removed by Drive ID, so you can keep dropping fresh exports in.
+inputs:
+  mit_drives: "data/raw/original/mit_drives/*.csv"
+  mit_internship: "data/raw/original/mit_internship/*.xlsx"
+  mit_results: "data/raw/original/mit_results/*.csv"        # optional: hires / rejected / converted / waitlisted
+  peers: "data/raw/original/peers/*.xlsx"                     # one sheet per peer college (any number of sheets)
+  outreach_db: "data/raw/original/outreach_db/*.xlsx"         # calling database (RAW_NUMBERS, CALL_LOG, ...)
+  crm: "data/raw/original/crm/*.csv"                          # CRM leads export
+  external: "data/external/*.csv"                    # long-format enrichment facts (API caches + manual)
+  aliases: "data/reference/aliases.csv"
+
+# Peer sheets that are summaries, not company rows (read and reported, not used as companies)
+peer_sheets_skip: ["PESU Overall Stats"]
+
+# How much each peer college counts. 1.0 = full weight. Edit freely.
+peer_weights:
+  default: 1.0
+
+# Branch, role, offer-code, college and alias mappings live in data/reference/*.csv
+reference_dir: "data/reference"
+
+# Placement-office policy switches (see audit/open_questions.md). Defaults keep the
+# behaviour of v0.1 and every affected record is flagged in the DQ report.
+policy:
+  count_archived_drives_as_visit: true     # archived / cancelled-looking drives still mean "came"
+  count_competitions_as_visit: true        # TELIPORT, atomQUEST, hackathons
+  mit_ctc_zero_means_undisclosed: true     # confirmed by the export layout, still to be confirmed by owner
+  peer_current_seasons: [2025, 2026]       # peer evidence older than this is shown as "historical"
+  mit_complete_batch: 2026                 # last fully completed MIT season, used for like-for-like comparisons
+
+# MIT offer-type codes: data/reference/offer_codes.csv (all UNCONFIRMED until the placement office signs off)
+
+# Ranking model. Weights are relative; the dashboard lets you move them live.
+weights:
+  peer_demand: 20      # how many peer colleges the company recruits at
+  compensation: 20     # best known CTC (or stipend) vs everyone else
+  mit_gap: 15          # recruits at peers but not at MIT this season
+  volume: 10           # known offers / hires
+  active_hiring: 10    # job posts in the last 30 days (external)
+  warmth: 10           # alumni, HR contact, call history
+  growth: 5            # recent funding / revenue growth (external)
+  fit: 10              # branch breadth + role families where MIT lags
+
+# How a missing component is treated: "neutral" (use the median of companies
+# that do have it) or "ignore" (score only on what is known). Nobody is dropped.
+missing_mode: neutral
+
+# Saturation points used to turn counts into 0..1
+saturation:
+  peer_colleges: 5     # seen at 5+ weighted peers = full marks
+  offers: 50           # 50+ known offers = full marks (log scale)
+  alumni: 5
+  job_posts_30d: 20
+
+# External enrichment: refresh a field once it is older than this many days
+enrichment_ttl_days:
+  active_hiring: 7
+  job_posts_30d: 7
+  alumni_count: 30
+  hq_location: 180
+  employee_count: 90
+  company_size: 90
+  funding_recent: 30
+  revenue_growth: 90
+  industry: 180
+  skills: 30
+
+# Max companies to enrich per scheduled run (protects API quotas)
+enrichment_batch_size: 40
+
+# How much a peer college counts by the age of its newest evidence for the company.
+# "current" = a season listed in policy.peer_current_seasons (or newer). Old or undated
+# evidence still counts, at half weight, so it is never read as proof of current recruiting.
+peer_recency_weights:
+  current: 1.0
+  older: 0.5
+  unknown: 0.5
+
+# Missing-data fill: median of companies that have the component, pulled towards 0.5 by this many
+# pseudo-observations, so a component known for only a handful of companies stays neutral.
+prior_shrinkage_k: 30

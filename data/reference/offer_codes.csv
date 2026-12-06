@@ -1,0 +1,12 @@
+code,labels,drive_type,status,note
+P,FTE,placement,UNCONFIRMED,Runbook interpretation; confirm with placement office
+P only,FTE,placement,UNCONFIRMED,
+P+8I,FTE|Intern 6M (8th sem),placement+internship,UNCONFIRMED,
+P+7I+8I,FTE|Intern 1Y (7th+8th sem),placement+internship,UNCONFIRMED,
+8I,Intern 6M (8th sem),internship,UNCONFIRMED,Confirm duration
+8I only,Intern 6M (8th sem),internship,UNCONFIRMED,
+7I,Intern 6M (7th sem),internship,UNCONFIRMED,Confirm duration
+7I+8I,Intern 1Y (7th+8th sem),internship,UNCONFIRMED,Confirm combined-period meaning
+SI,Summer intern,internship,UNCONFIRMED,Confirm duration
+SI+7I,Summer intern|Intern 6M (7th sem),internship,UNCONFIRMED,
+ITES/MRC,,unknown,UNKNOWN,"Meaning not known. All 23 drives with this code are large IT-services / consulting recruiters (Accenture, Cognizant, Deloitte, Infosys, LTIMindtree, TCS, GALE). Kept as raw code."

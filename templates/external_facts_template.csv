@@ -1,0 +1,3 @@
+company,field,value,source,fetched_at,url,confidence,period,verification,note
+EXAMPLE Company (delete row),hq_location,"Bengaluru, India",Company website - About page,2026-12-06T10:00:00Z,https://example.com/about,high,,verified,
+EXAMPLE Company (delete row),employee_count,,,2026-12-06T10:00:00Z,,,,not found,Searched official site and annual report

@@ -1,0 +1,2 @@
+college,season,company,role,offer_type,eligible_branches,placed_branches,ctc_raw,stipend_raw,offers,status,visit_date,source_url,source_type,entered_by,entered_on
+EXAMPLE College (delete row),2025-26,Example Corp,SDE,FTE,"CSE, ISE",,"18 LPA",,4,completed,2025-09-12,https://college.example/placements-2026.pdf,official placement report,initials,2026-12-06

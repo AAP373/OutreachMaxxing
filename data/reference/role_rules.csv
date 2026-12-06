@@ -1,0 +1,8 @@
+order,family,regex,note
+0,UNKNOWN,^(multiple|\d+\s*roles?.*|intern|interns|trainee|trainees|project intern|other|others|engineer|associate|analyst|graduate engineer trainees?(\s*\(get\))?|get|graduate trainee|trainee engineer|not available|to be filled|tbd)$,Ambiguous titles stay unclassified
+1,Hardware / VLSI / Embedded,vlsi|hardware|asic|rtl|physical design|verification|embedded|firmware|analog|silicon|semiconductor|chip|dft|soc\b|fpga,
+2,Quant / Trading / Finance,quant|trad(er|ing)|investment|summer analyst|risk|financ|actuar|treasury|equity|banking,
+3,Data / AI / ML,data scien|machine learning|\bml\b|\bai\b|artificial intelligence|deep learning|computer vision|nlp|data engineer|analytics engineer|\bgen ?ai\b|llm,
+4,Software / SDE,software|\bsde\b|\bswe\b|developer|full ?stack|back ?end|front ?end|programmer|devops|\bsre\b|cloud|web|mobile|qa\b|test engineer|cyber|security|platform engineer|technology analyst|it analyst|technical undergraduate|application,
+5,Core / Manufacturing,manufactur|mechanical|production|plant|process engineer|civil|design engineer|maintenance|quality|supply chain|operations engineer|electrical|instrumentation|automotive|aerospace|flight|\bstructur|chemical|metallurg|trainee - engineering,
+6,Analyst / Consulting / Business,business analyst|analyst|consult|product manag|management trainee|associate|sales|marketing|strategy|operations|political|hr\b|ites,
