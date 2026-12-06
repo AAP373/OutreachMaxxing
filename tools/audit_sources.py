@@ -5,6 +5,8 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw", "original")
+# columns whose sample values are never written to the profile (names, contacts, owners, remarks)
+PERSONAL = ("name", "email", "e-mail", "mail", "phone", "mobile", "contact", "assigned", "owner", "remark", "note", "linkedin", "caller", "student", "reg", "hr_", "person", "number", "referred", "called", "by")
 NULLS = {"", "nan", "none", "-", "—", "na", "n/a", "not available", "not provided", "not publicly available", "not publically avaliable"}
 
 
@@ -50,7 +52,10 @@ def main():
             for c in df.columns:
                 v = df[c].astype(str).str.strip()
                 real = v[~v.str.lower().isin(NULLS)]
-                ex = "; ".join(x[:30].replace("|", "/").replace("\n", " ") for x in real.value_counts().index[:3])
+                personal = any(t in str(c).lower() for t in PERSONAL) and not any(t in str(c).lower() for t in ("company", "college", "file", "sheet", "drive", "batch"))
+                looks_personal = real.head(200).str.contains(r"@|\d{5}\s?\d{5}|\+91", regex=True).any()
+                ex = "(personal data: examples withheld)" if personal or looks_personal else \
+                    "; ".join(x[:30].replace("|", "/").replace("\n", " ") for x in real.value_counts().index[:3])
                 md.append(f"| {str(c)[:40].replace('|','/')} | {100*len(real)/max(rows,1):.0f} | {real.nunique()} | {ex} |")
             md.append("")
         man.append({"source_type": src, "file": os.path.basename(path), "sha256_16": sha(path), "bytes": st.st_size,
