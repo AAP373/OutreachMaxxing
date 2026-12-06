@@ -1,0 +1,5 @@
+pattern,applies_to,reason
+^off campus$,mit_drive,Portal entry for off-campus applications; not a recruiter
+^(highest|average|median|wt\.? average|wt\.? median|weighted average|weighted median) ctc$,peer,Summary statistic row inside a company sheet
+^companies with .*recruitment$,peer,Section heading inside a company sheet
+^(total|grand total)$,any,Totals row

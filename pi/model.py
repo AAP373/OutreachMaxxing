@@ -22,6 +22,16 @@ CRM_SIGNAL = {"confirmed": 1.0, "jaf sent": 0.9, "follow up (call/mail)": 0.6, "
               "contacted (via phone)": 0.5, "on hold": 0.3, "declined": 0.1}
 
 
+def _best_domain(ev: dict):
+    if not ev:
+        return None
+    def rank(item):
+        d, srcs = item
+        s_ = " ".join(srcs)
+        return (("crm_website" in s_) * 3 + ("logo_domain" in s_) * 2 + ("email_domain" in s_), d)
+    return max(ev.items(), key=rank)[0]
+
+
 def _med(xs):
     xs = [x for x in xs if x is not None]
     return round(st.median(xs), 2) if xs else None
@@ -34,7 +44,11 @@ def _pct_rank(sorted_vals, x):
     return round(i / len(sorted_vals), 4)
 
 
-def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext):
+def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext, domains=None):
+    from .ingest import crm_status_for
+    domains = domains or {}
+    rw = cfg.get("peer_recency_weights", {"current": 1.0, "older": 0.5, "unknown": 0.5})
+    cur_seasons = set(cfg.get("policy", {}).get("peer_current_seasons", []))
     cur, prev, intern_b = cfg["batches"]["current"], cfg["batches"]["previous"], cfg["batches"]["internship"]
     pw = cfg.get("peer_weights", {})
     by = defaultdict(lambda: {"mit": [], "mit_int": [], "peer": []})
@@ -50,12 +64,28 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext):
     for k in keys:
         g = by.get(k, {"mit": [], "mit_int": [], "peer": []})
         batches = sorted({r["batch"] for r in g["mit"] if r["batch"]})
-        cur_drives = [r for r in g["mit"] if r["batch"] == cur]
-        prev_drives = [r for r in g["mit"] if r["batch"] == prev]
+        pol = cfg.get("policy", {})
+
+        def counts_as_visit(r):
+            if r.get("archived") and not pol.get("count_archived_drives_as_visit", True):
+                return False
+            if "possible_competition" in r.get("flags", []) and not pol.get("count_competitions_as_visit", True):
+                return False
+            return True
+        cur_drives = [r for r in g["mit"] if r["batch"] == cur and counts_as_visit(r)]
+        prev_drives = [r for r in g["mit"] if r["batch"] == prev and counts_as_visit(r)]
         crm_rows = crm.get(k, [])
-        crm_cur = [c for c in crm_rows if c["batch"] == cur]
+        crm_cur_status = crm_status_for(crm_rows, cur)
         peer_cols = sorted({r["college"] for r in g["peer"]})
-        peer_w = sum(pw.get(c, pw.get("default", 1.0)) for c in peer_cols)
+        # evidence age per college: newest season seen there
+        newest = {}
+        for r in g["peer"]:
+            newest[r["college"]] = max(newest.get(r["college"]) or 0, r.get("season") or 0) or None
+        def age_w(c):
+            s_ = newest.get(c)
+            return rw["unknown"] if not s_ else (rw["current"] if (not cur_seasons or s_ in cur_seasons or s_ > max(cur_seasons)) else rw["older"])
+        peer_cur = sorted(c for c in peer_cols if age_w(c) == rw["current"] and newest.get(c))
+        peer_w = sum(pw.get(c, pw.get("default", 1.0)) * age_w(c) for c in peer_cols)
         ctcs = [r["ctc"]["point"] for grp in ("mit", "peer") for r in g[grp] if r.get("ctc")]
         ctcs += [c["typical_ctc_lpa"] for c in crm_rows if c.get("typical_ctc_lpa")]
         stips = [r["stipend"]["point"] for grp in ("mit", "mit_int", "peer") for r in g[grp] if r.get("stipend")]
@@ -73,7 +103,7 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext):
         e = ext.get(k, {})
 
         if cur_drives:
-            mit_status = f"Coming ({cur})"
+            mit_status = f"Coming ({cur})" + (" — archived drive only" if all(r.get("archived") for r in cur_drives) else "")
         elif prev_drives:
             mit_status = f"Lapsed (came {prev}, not {cur})"
         elif batches:
@@ -90,7 +120,13 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext):
             "key": k, "name": resolver.display(k), "logo": logo,
             "mit_batches": batches, "mit_status": mit_status,
             "mit_cur_drives": len(cur_drives), "mit_prev_drives": len(prev_drives),
-            "crm_status_cur": crm_cur[-1]["status"] if crm_cur else None,
+            "crm_status_cur": crm_cur_status,
+            "domain": _best_domain(domains.get(k, {})), "domain_evidence": domains.get(k, {}),
+            "peer_colleges_current": peer_cur, "peer_newest_season": newest,
+            "mit_cur_archived_only": bool(cur_drives) and all(r.get("archived") for r in cur_drives),
+            "mit_cur_competition_only": bool(cur_drives) and all("possible_competition" in r.get("flags", []) for r in cur_drives),
+            "converted_contacts": len(o["converted_dates"]) if o else 0,
+            "rejections": len(o["rejections"]) if o else 0,
             "crm_tier": next((c["tier"] for c in reversed(crm_rows) if c.get("tier")), None),
             "crm_owner": next((c["owner"] for c in reversed(crm_rows) if c.get("owner")), None),
             "crm_score": next((c["crm_score"] for c in reversed(crm_rows) if c.get("crm_score") is not None), None),
@@ -146,6 +182,8 @@ def compute_components(cfg, companies, hit_index):
             w.append(min(1.0, c["alumni_contacts_db"] / sat["alumni"]))
         if c["hr_known"]:
             w.append(1.0)
+        if c.get("converted_contacts"):
+            w.append(1.0)
         if c["last_outcome"]:
             sig = CALL_SIGNAL.get(c["last_outcome"].lower())
             if sig is not None:
@@ -178,10 +216,16 @@ def compute_components(cfg, companies, hit_index):
 def score_all(cfg, companies):
     W = cfg["weights"]
     mode = cfg.get("missing_mode", "neutral")
+    # Neutral fill for a missing component = median of companies that have it, shrunk towards 0.5
+    # when few companies have it (k pseudo-observations). Without the shrinkage, one researched
+    # company with active hiring = 1.0 would hand every other company full marks for it.
+    k = cfg.get("prior_shrinkage_k", 30)
     priors = {}
     for comp in COMPONENTS:
         vals = [c["components"][comp] for c in companies.values() if c["components"].get(comp) is not None]
-        priors[comp] = round(st.median(vals), 4) if vals else 0.5
+        n = len(vals)
+        med = st.median(vals) if vals else 0.5
+        priors[comp] = round((n * med + k * 0.5) / (n + k), 4)
     total_w = sum(W.values())
     for c in companies.values():
         num = den = known_w = 0.0

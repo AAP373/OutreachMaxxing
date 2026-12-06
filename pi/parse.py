@@ -5,7 +5,9 @@ None and let the caller keep the raw text. We never guess a number.
 """
 from __future__ import annotations
 
+import csv
 import math
+import os
 import re
 
 NULL_TOKENS = {
@@ -180,16 +182,32 @@ ROLE_RULES = [
 ]
 
 
+_REF_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "reference")
+_ROLE_CACHE = None
+
+
+def _role_rules():
+    global _ROLE_CACHE
+    if _ROLE_CACHE is None:
+        path = os.path.join(_REF_DIR, "role_rules.csv")
+        if os.path.exists(path):
+            with open(path, newline="", encoding="utf-8") as f:
+                rows = sorted(csv.DictReader(f), key=lambda r: int(r["order"]))
+            _ROLE_CACHE = [(r["family"], re.compile(r["regex"], re.I)) for r in rows]
+        else:
+            _ROLE_CACHE = [(fam, re.compile(p, re.I)) for fam, p in ROLE_RULES]
+    return _ROLE_CACHE
+
+
 def role_family(role) -> str | None:
+    """Keyword rules from data/reference/role_rules.csv, first match wins; ambiguous -> None."""
     s = clean(role)
     if s is None:
         return None
-    sl = s.lower()
-    if re.fullmatch(r"(multiple|\d+\s*roles?.*|intern|trainee|project intern|other|graduate engineer trainees?(\s*\(get\))?|get|graduate trainee)", sl):
-        return None
-    for fam, pat in ROLE_RULES:
-        if re.search(pat, sl):
-            return fam
+    sl = re.sub(r"\s+", " ", s.lower()).strip(" .-")
+    for fam, rx in _role_rules():
+        if rx.search(sl):
+            return None if fam == "UNKNOWN" else fam
     return None
 
 
@@ -214,47 +232,74 @@ _ALL_TOKENS = {"*", "all", "all branches", "open to all", "b.e. all branches", "
 _PG_TOKENS = ("m.e", "mtech", "m.tech", "mca", "m.sc", "msc", "mba", "phd", "m.e.")
 
 
+_BRANCH_CACHE = None
+
+
+def _branch_map():
+    """token -> family from data/reference/branch_map.csv (college-specific rows win)."""
+    global _BRANCH_CACHE
+    if _BRANCH_CACHE is None:
+        gen, per, unknown = {}, {}, set()
+        path = os.path.join(_REF_DIR, "branch_map.csv")
+        rows = []
+        if os.path.exists(path):
+            with open(path, newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        else:
+            rows = [{"token": k, "family": fam, "college": "", "match": "exact" if len(k) <= 4 else "contains"}
+                    for fam, ks in BRANCH_FAMILIES.items() for k in ks]
+        for r in rows:
+            tok = r["token"].strip().lower()
+            if not r["family"]:
+                unknown.add((r.get("college", ""), tok)); continue
+            if r.get("college"):
+                per[(r["college"], tok)] = r["family"]
+            else:
+                gen[tok] = (r["family"], r.get("match", "exact"))
+        _BRANCH_CACHE = (gen, per, unknown)
+    return _BRANCH_CACHE
+
+
 def branch_families(text, college: str | None = None, overrides: dict | None = None):
-    """-> (families: list[str], unmapped: list[str]). 'ALL' when open to all."""
+    """-> (families: list[str], unmapped: list[str]). 'ALL' when open to all.
+    Mapping lives in data/reference/branch_map.csv; unknown tokens are returned, never guessed."""
     s = clean(text)
     if s is None:
         return [], []
-    if s.strip().lower() in _ALL_TOKENS:
-        return ["ALL"], []
-    ov = (overrides or {}).get(college or "", {})
+    gen, per, unknown = _branch_map()
     fams, unmapped = set(), []
     for tok in re.split(r"[,/;|]", s):
         t = tok.strip().strip(".").strip()
         if not t:
             continue
-        if t in ov:
-            fams.add(ov[t]); continue
-        tl = t.lower()
-        if tl in _ALL_TOKENS or "all branches" in tl:
+        tl = re.sub(r"\s+", " ", t.lower())
+        if college and (college, tl) in per:
+            fams.add(per[(college, tl)]); continue
+        if (overrides or {}).get(college or "", {}).get(t):
+            fams.add(overrides[college][t]); continue
+        if (college or "", tl) in unknown or ("", tl) in unknown:
+            unmapped.append(t); continue
+        if tl in gen and gen[tl][0] == "ALL" or "all branches" in tl:
             fams.add("ALL"); continue
-        if tl.startswith(_PG_TOKENS) or tl in ("not applicable",):
-            continue  # postgraduate-only or empty token: not a UG branch
-        tl = re.sub(r"[()]", " ", tl).strip()
-        tl = re.sub(r"\s+", " ", tl)
-        tl_core = re.sub(r"\s*\(.*?\)\s*$", "", tl).strip() if not tl.startswith("electronics engineering (vlsi") else tl
+        if tl.startswith(_PG_TOKENS) or tl == "not applicable":
+            continue
+        tl2 = re.sub(r"\s+", " ", re.sub(r"[()]", " ", tl)).strip()
         hit = None
-        for fam, keys in BRANCH_FAMILIES.items():
-            for k in keys:
-                if tl == k or tl_core == k or (len(k) > 4 and k in tl):
-                    hit = fam; break
-            if hit:
-                break
+        for cand in (tl, tl2, re.sub(r"\s*\(.*?\)\s*$", "", tl).strip()):
+            if cand in gen:
+                hit = gen[cand][0]; break
         if not hit:
-            for sub in tl.split():
-                for fam, keys in BRANCH_FAMILIES.items():
-                    if sub in keys and len(sub) >= 2:
-                        hit = fam; break
-                if hit:
-                    break
-        if hit:
+            for k, (fam, how) in gen.items():
+                if how == "contains" and len(k) > 4 and k in tl2:
+                    hit = fam; break
+        if not hit:
+            for sub in tl2.split():
+                if sub in gen and len(sub) >= 2 and gen[sub][1] == "exact":
+                    hit = gen[sub][0]; break
+        if hit and hit != "ALL":
             fams.add(hit)
-        elif tl in ("core branches",):
-            unmapped.append(t)
+        elif hit == "ALL":
+            fams.add("ALL")
         else:
             unmapped.append(t)
     return sorted(fams), unmapped
@@ -269,3 +314,102 @@ def to_float(v):
         return None if math.isnan(x) else x
     except ValueError:
         return None
+
+
+# ------------------------------------------------- structured compensation ---
+_CUR = [("AED", r"\baed\b|dirham"), ("USD", r"\busd\b|\$|us dollars?"), ("EUR", r"\beur\b|€"),
+        ("GBP", r"\bgbp\b|£"), ("SGD", r"\bsgd\b"), ("JPY", r"\bjpy\b|¥")]
+_EXTRA_LABEL = r"(joining|retention|relocation|sign[- ]?on|variable|performance|bonus|esops?|rsus?|stocks?|incentives?)"
+
+
+def parse_comp(v, kind: str, zero_means_undisclosed: bool = False) -> dict:
+    """Structured reading of a CTC / stipend cell. Never guesses.
+
+    Returns {raw, status, low, high, point, currency, period, components, prior_low, prior_high, note}
+    status: ok | range | composite | ug_of_alternatives | prior_year_only | foreign_currency |
+            zero_undisclosed | unparsed | missing
+    point (INR LPA for ctc, INR/month for stipend) is set only when the meaning is unambiguous;
+    composite packages use the fixed/base part and keep the extras in `components`.
+    """
+    period = "annual" if kind == "ctc" else "monthly"
+    out = {"raw": None, "status": "missing", "low": None, "high": None, "point": None, "currency": "INR",
+           "period": period, "components": [], "prior_low": None, "prior_high": None, "note": None}
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if isinstance(v, float) and math.isnan(v):
+            return out
+        out["raw"] = str(v)
+        if v == 0:
+            out["status"] = "zero_undisclosed" if zero_means_undisclosed else "unparsed"
+            out["note"] = "0 in source" + (": treated as not disclosed (confirmed convention for this source)" if zero_means_undisclosed else "")
+            return out
+        m = parse_money(v, kind)
+        if m:
+            out.update(status="ok", low=m["low"], high=m["high"], point=m["point"])
+        else:
+            out["status"] = "unparsed"
+        return out
+    raw = clean(v)
+    if raw is None:
+        return out
+    out["raw"] = raw
+    s = raw.lower()
+    for cur, pat in _CUR:
+        if re.search(pat, s):
+            out.update(status="foreign_currency", currency=cur,
+                       note="amount kept in source currency; not compared with INR without an approved conversion")
+            nums = [float(n) * (1000 if k else 1) for n, k in re.findall(r"(\d+(?:\.\d+)?)\s*(k\b)?", s.replace(",", ""))]
+            if nums:
+                out["low"] = nums[0]; out["high"] = nums[-1]
+            return out
+    m = parse_money(raw, kind)
+    if m:
+        out.update(low=m["low"], high=m["high"], point=m["point"], status="range" if m["low"] != m["high"] else "ok")
+        return out
+    # "Not announced (Last year 8-10 L)" -> prior-year value only
+    py = re.search(r"last\s*year[^0-9]*([0-9][0-9,.\s\-–lLpPaAkK]*)", raw, re.I)
+    if py and re.search(r"not\s+(announced|declared|disclosed)|tbd|tba|awaited", s):
+        pm = parse_money(py.group(1).strip(" )"), kind)
+        if pm:
+            out.update(status="prior_year_only", prior_low=pm["low"], prior_high=pm["high"],
+                       note="this season not announced; previous season's value kept separately")
+            return out
+    # "6,56,000 (B.E.) / 7,36,000 (M.E./M.Sc.)" -> undergraduate value
+    alt = re.findall(r"([0-9][0-9,.]*\s*(?:lpa|l|k|cr)?)\s*\(([^)]*)\)", raw, re.I)
+    if len(alt) >= 2:
+        ug = [a for a, lab in alt if re.search(r"b\.?\s?e\b|b\.?\s?tech|ug|bachelor", lab, re.I)]
+        if len(ug) == 1:
+            pm = parse_money(ug[0], kind)
+            if pm:
+                out.update(status="ug_of_alternatives", low=pm["low"], high=pm["high"], point=pm["point"],
+                           note="source lists values per degree; B.E./B.Tech value used")
+                return out
+    # "6.5/8LPA" -> range
+    sl = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)\s*(lpa|l|k|lpm|cr)?\s*", s)
+    if sl:
+        a = parse_money(f"{sl.group(1)}{sl.group(3) or ''}", kind); b = parse_money(f"{sl.group(2)}{sl.group(3) or ''}", kind)
+        if a and b:
+            out.update(status="range", low=min(a["low"], b["low"]), high=max(a["high"], b["high"]),
+                       point=round((a["low"] + b["high"]) / 2, 3), note="two alternative values in source")
+            return out
+    # "11 LPA + 3 L retention bonus" -> base + labelled extras
+    parts = [p.strip() for p in re.split(r"\s*\+\s*", re.sub(r"\(.*?\)", "", raw)) if p.strip()]
+    if len(parts) >= 2:
+        base = parse_money(re.sub(_EXTRA_LABEL, "", parts[0], flags=re.I).strip(), kind)
+        extras = []
+        ok = base is not None and not re.search(_EXTRA_LABEL, parts[0], re.I)
+        for p in parts[1:]:
+            lab = re.search(_EXTRA_LABEL, p, re.I)
+            pct = re.fullmatch(r"(\d+(?:\.\d+)?)\s*%\s*" + _EXTRA_LABEL + r".*", p, re.I)
+            amt = parse_money(re.sub(_EXTRA_LABEL + r".*$", "", p, flags=re.I).strip(), kind) if lab else None
+            if pct:
+                extras.append({"label": pct.group(2).lower(), "percent": float(pct.group(1))})
+            elif lab and amt:
+                extras.append({"label": lab.group(1).lower(), "amount": amt["point"]})
+            else:
+                ok = False
+        if ok and extras:
+            out.update(status="composite", low=base["low"], high=base["high"], point=base["point"], components=extras,
+                       note="base/fixed part used; extras kept separately")
+            return out
+    out["status"] = "unparsed"
+    return out

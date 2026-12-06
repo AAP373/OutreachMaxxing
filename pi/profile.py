@@ -60,7 +60,10 @@ def _group_profile(name, recs, mit_cur_keys, mit_any_keys, companies, kind):
     pct = lambda d, base: {f: round(d[f] / base, 3) if base else None for f in d}
     return {
         "name": name, "kind": kind, "companies": n, "records": len(recs),
-        "seasons": sorted(s for s in seasons if s), "sources": sorted({r.get("segment") or r["source"] for r in recs}),
+        "seasons": sorted(s for s in seasons if s), "season_counts": {str(k): v for k, v in sorted(seasons.items())},
+        "newest_season": max([s for s in seasons if s] or [None]) if any(seasons) else None,
+        "rows_without_season": sum(1 for r in recs if not r.get("season")),
+        "sources": sorted({r.get("segment") or r["source"] for r in recs}),
         "role_share": {f: (round(fam_cnt[f] / fam_known, 3) if fam_known else None) for f in ROLE_FAMS},
         "role_known": fam_known,
         "branch_share": {f: (round(br_cnt[f] / br_known, 3) if br_known else None) for f in BRANCH_FAMS},
@@ -99,35 +102,89 @@ def build_profiles(cfg, mit, mit_int, peers, companies):
     for col in sorted(by_col, key=lambda c: -len({r["key"] for r in by_col[c]})):
         groups.append(_group_profile(col, by_col[col], mit_cur_keys, mit_any_keys, companies, "peer"))
 
-    # pooled peer vs MIT current -> hit index per role family / branch family / CTC band
-    pooled = _group_profile("All peers (pooled)", peers, mit_cur_keys, mit_any_keys, companies, "peer")
-    mitp = groups[0]
+    # ---- like-for-like comparison -------------------------------------------------
+    # MIT side: the last COMPLETE season (policy.mit_complete_batch), not the one in progress.
+    # Peer side: only rows from current seasons (policy.peer_current_seasons), compared college
+    # by college; the benchmark is the MEDIAN of per-college shares over colleges whose field
+    # coverage is good enough. Pooling all colleges would let the biggest sheets (SRM, Thapar)
+    # decide the benchmark, and old seasons would count as current.
+    pol = cfg.get("policy", {})
+    base_b = pol.get("mit_complete_batch", prev)
+    cur_seasons = set(pol.get("peer_current_seasons", []))
+    min_cov = cfg.get("comparison_min_coverage", 0.6)
+    mit_base_rows = [r for r in mit if r["batch"] == base_b]
+    mit_base = _group_profile(f"MIT Manipal {base_b} (complete season)", mit_base_rows, mit_cur_keys, mit_any_keys, companies, "mit")
+    cur_rows = [r for r in peers if (r.get("season") in cur_seasons) or not cur_seasons]
+    by_col_cur = defaultdict(list)
+    for r in cur_rows:
+        by_col_cur[r["college"]].append(r)
+    cur_profiles = {c: _group_profile(c, rs, mit_cur_keys, mit_any_keys, companies, "peer") for c, rs in by_col_cur.items()}
+
+    def bench(field, cov_field, keys):
+        cols = [p for p in cur_profiles.values() if p["coverage"][cov_field] >= min_cov and p[f"{field}_known"] >= 20]
+        out = {}
+        for k in keys:
+            vals = [p[f"{field}_share"][k] for p in cols if p[f"{field}_share"].get(k) is not None]
+            out[k] = round(st.median(vals), 3) if vals else None
+        return out, sorted(p["name"] for p in cols)
+
+    role_bench, role_cols = bench("role", "role", ROLE_FAMS)
     hit_role = {}
     for f in ROLE_FAMS:
-        p, m = pooled["role_share"].get(f), mitp["role_share"].get(f)
+        p, m = role_bench.get(f), mit_base["role_share"].get(f)
         if p is None or m is None:
             continue
         denom = max(p, m) or 1
         hit_role[f] = {"peer_share": p, "mit_share": m, "gap": round(p - m, 3),
-                       "score": round(((p - m) / denom + 1) / 2, 4)}
-    tot_p = sum(pooled["ctc_bands"].values()) or 1
-    tot_m = sum(mitp["ctc_bands"].values()) or 1
-    hit_band = {b: {"peer_share": round(pooled["ctc_bands"][b] / tot_p, 3), "mit_share": round(mitp["ctc_bands"][b] / tot_m, 3)}
-                for b in pooled["ctc_bands"]}
-    hit_branch = {f: {"peer_share": pooled["branch_share"].get(f), "mit_share": mitp["branch_share"].get(f)} for f in BRANCH_FAMS}
+                       "score": round(((p - m) / denom + 1) / 2, 4),
+                       "peer_colleges_used": len(role_cols),
+                       "per_college": {c: cur_profiles[c]["role_share"].get(f) for c in role_cols},
+                       "mit_count": round((m or 0) * mit_base["role_known"]), "mit_role_known": mit_base["role_known"]}
+    # CTC bands: annual CTC only, MIT base season vs per-college median share
+    def band_shares(pf):
+        tot = sum(pf["ctc_bands"].values())
+        return {b: (pf["ctc_bands"][b] / tot if tot else None) for b in pf["ctc_bands"]}
+    band_cols = [p for p in cur_profiles.values() if p["ctc_known"] >= 20]
+    mb = band_shares(mit_base)
+    hit_band = {}
+    for bname in mit_base["ctc_bands"]:
+        vals = [band_shares(p)[bname] for p in band_cols if band_shares(p)[bname] is not None]
+        hit_band[bname] = {"peer_share": round(st.median(vals), 3) if vals else None,
+                           "mit_share": round(mb[bname], 3) if mb[bname] is not None else None,
+                           "peer_colleges_used": len(band_cols)}
+    branch_bench, branch_cols = bench("branch", "branches", BRANCH_FAMS)
+    hit_branch = {f: {"peer_share": branch_bench.get(f), "mit_share": mit_base["branch_share"].get(f),
+                      "peer_colleges_used": len(branch_cols)} for f in BRANCH_FAMS}
 
-    # companies most widely seen at peers but never at MIT
+    # companies recruiting at 2+ peers in CURRENT seasons and never in MIT exports
+    def cur_peers(c):
+        return c.get("peer_colleges_current", [])
     multi_missing = sorted(
-        [c for c in companies.values() if len(c["peer_colleges"]) >= 2 and not c["mit_batches"] and c["mit_status"] == "Never in MIT exports"],
-        key=lambda c: (-len(c["peer_colleges"]), -(c["ctc_median"] or 0)))
+        [c for c in companies.values() if len(cur_peers(c)) >= 2 and not c["mit_batches"] and c["mit_status"] == "Never in MIT exports"],
+        key=lambda c: (-len(cur_peers(c)), -(c["ctc_median"] or 0)))
+    multi_missing_any = [c for c in companies.values() if len(c["peer_colleges"]) >= 2 and not c["mit_batches"]
+                         and c["mit_status"] == "Never in MIT exports"]
     hit = {
+        "basis": {"mit": f"MIT {base_b} (complete season), {mit_base['companies']} companies",
+                  "peers": f"seasons {sorted(cur_seasons)}; median of per-college shares; colleges need >= {int(min_cov * 100)}% "
+                           f"coverage of the field and >= 20 companies with it",
+                  "role_colleges": role_cols, "branch_colleges": branch_cols,
+                  "ctc_colleges": sorted(p["name"] for p in band_cols),
+                  "branch_caveat": "MIT records eligibility (portal lists, '*' = all branches); most peer sheets record "
+                                   "branches of placed students or a short list. Treat the branch comparison as indicative only."},
         "role": hit_role, "ctc_band": hit_band, "branch": hit_branch,
-        "pooled": {k: pooled[k] for k in ("companies", "records", "ctc_known", "ctc_median", "ctc_p75", "stipend_median")},
-        "missing_multi_peer": [{"key": c["key"], "name": c["name"], "peers": c["peer_colleges"], "ctc": c["ctc_median"],
-                                "stipend": c["stipend_median"], "rank": c.get("rank"), "score": c.get("score")}
+        "pooled": {"companies": len({r['key'] for r in cur_rows}), "records": len(cur_rows),
+                   "ctc_known": sum(p["ctc_known"] for p in cur_profiles.values()),
+                   "ctc_median": round(st.median([p["ctc_median"] for p in band_cols if p["ctc_median"]]), 2) if band_cols else None,
+                   "mit_base_ctc_median": mit_base["ctc_median"], "mit_base_ctc_known": mit_base["ctc_known"]},
+        "missing_multi_peer": [{"key": c["key"], "name": c["name"], "peers": cur_peers(c), "peers_all": c["peer_colleges"],
+                                "ctc": c["ctc_median"], "stipend": c["stipend_median"], "rank": c.get("rank"), "score": c.get("score")}
                                for c in multi_missing[:200]],
         "missing_multi_peer_total": len(multi_missing),
+        "missing_multi_peer_total_any_season": len(multi_missing_any),
     }
+    groups = [g for g in groups if g["name"] != f"MIT Manipal {base_b}"]
+    groups.insert(0, mit_base)
     return groups, hit
 
 

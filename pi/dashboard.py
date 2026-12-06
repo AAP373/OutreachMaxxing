@@ -21,11 +21,14 @@ def _company_payload(c):
     ev_mit = [{"b": r["batch"], "role": r.get("role"), "ctc": _money(r.get("ctc")), "st": _money(r.get("stipend")),
                "code": r.get("offer_code"), "status": r.get("status"), "date": r.get("date"), "ref": r.get("ref"),
                "br": r.get("branches_raw")[:160] if r.get("branches_raw") else None, "cg": r.get("min_cgpa"),
-               "loc": r.get("location"), "flag": r.get("ctc_flag")} for r in sorted(g["mit"], key=lambda r: (-(r["batch"] or 0), r.get("date") or ""))]
+               "loc": r.get("location"), "flags": r.get("flags", []), "ctc_raw": (r.get("ctc_detail") or {}).get("raw"),
+               "ctc_status": (r.get("ctc_detail") or {}).get("status"), "codes": r.get("offer_code_status")} for r in sorted(g["mit"], key=lambda r: (-(r["batch"] or 0), r.get("date") or ""))]
     ev_int = [{"season": r.get("season_label"), "st": _money(r.get("stipend")), "dur": r.get("duration_months"),
                "br": r.get("branches_raw"), "cg": r.get("min_cgpa"),
                "off": r["offers"]["n"] if r.get("offers") else None} for r in g["mit_int"]]
-    ev_peer = [{"col": r["college"], "seg": r.get("segment"), "yr": r.get("season_raw"), "role": r.get("role"),
+    ev_peer = [{"col": r["college"], "seg": r.get("segment"), "yr": r.get("season_raw"), "season": r.get("season"),
+                "flags": r.get("flags", []), "status": r.get("drive_status"),
+                "ctc_status": (r.get("ctc_detail") or {}).get("status"), "role": r.get("role"),
                 "ctc": _money(r.get("ctc")), "ctc_raw": r.get("ctc_raw"), "st": _money(r.get("stipend")),
                 "st_raw": r.get("stipend_raw") if not r.get("stipend") else None,
                 "kind": r.get("offer_type_raw"), "off": r["offers"]["n"] if r.get("offers") else None,
@@ -47,8 +50,13 @@ def _company_payload(c):
         "cdb": c["contacts_in_db"], "alum": c["alumni_contacts_db"], "ca": c["call_attempts"],
         "lc": c["last_call"], "lo": c["last_outcome"], "hrk": c["hr_known"], "crmS": c["crm_score"],
         "comp": c["components"], "why": c["why"],
-        "ext": {f: {"v": v["value"], "src": v["source"], "at": v.get("fetched_at"), "url": v.get("url")}
-                for f, v in c["external"].items()},
+        "ext": {f: {"v": v["value"], "src": v["source"], "at": v.get("fetched_at"), "url": v.get("url"),
+                    "ver": v.get("verification"), "per": v.get("period"), "note": v.get("note")}
+                for f, v in c["external"].items() if f != "_status"},
+        "extlog": (c["external"].get("_status") or {}).get("value", []),
+        "dom": c.get("domain"), "pcc": c.get("peer_colleges_current", []), "pns": c.get("peer_newest_season", {}),
+        "arch": c.get("mit_cur_archived_only"), "comp_only": c.get("mit_cur_competition_only"),
+        "conv": c.get("converted_contacts"), "rej": c.get("rejections"),
         "ev": {"mit": ev_mit, "int": ev_int, "peer": ev_peer, "calls": calls, "fup": fups[-3:], "crm": crm,
                "res": c["_results"]},
     }
@@ -66,7 +74,8 @@ def render(cfg, companies, groups, hit, reap, reap_int, params, priors, report, 
                    "hit_role": hit["role"], "call_signal": CALL_SIGNAL, "crm_signal": CRM_SIGNAL,
                    "all_fams": ALL_FAMS, "known_fields": KNOWN_FIELDS},
         "groups": groups, "hit": hit, "reap": reap, "reap_int": reap_int,
-        "health": report, "review": review[:400],
+        "health": {k: v for k, v in report.items() if not k.startswith("_")},
+        "review": [r for r in review if (r.get("human_decision") or r.get("decision")) in ("UNRESOLVED", "SAME", "DIFFERENT")][:600],
     }
     data = json.dumps(payload, separators=(",", ":"), default=str, ensure_ascii=False).replace("</", "<\\/")
     tpl_path = os.path.join(os.path.dirname(__file__), "templates", "dashboard.html")

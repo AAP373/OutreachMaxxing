@@ -184,31 +184,32 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-2);padding:
 <!-- ============================ HIT ============================ -->
 <section id="s-hit">
   <div class="kpis" id="hit-kpis"></div>
+  <div class="card" id="hit-basis"></div>
   <div class="row">
     <div class="card col">
       <h2>Role families: peers vs MIT</h2>
-      <p class="note">Share of companies in each role family (only companies whose role is known). Where the orange bar is longer, peers attract that kind of recruiter more than MIT does.</p>
-      <div class="legend"><span><i style="background:var(--mit)"></i><span id="lg-mit">MIT</span></span><span><i style="background:var(--peer)"></i>All peers (pooled)</span></div>
+      <p class="note">Share of companies in each role family (only companies whose role is known). Peer value = median across comparable colleges. Where the orange bar is longer, peers attract that kind of recruiter more than MIT does.</p>
+      <div class="legend"><span><i style="background:var(--mit)"></i><span id="lg-mit">MIT</span></span><span><i style="background:var(--peer)"></i>Peer median</span></div>
       <div class="bars" id="hit-role"></div>
     </div>
     <div class="card col">
       <h2>CTC bands: peers vs MIT</h2>
       <p class="note">Share of companies by typical CTC (companies with a known CTC only).</p>
-      <div class="legend"><span><i style="background:var(--mit)"></i><span class="lg-mit2">MIT</span></span><span><i style="background:var(--peer)"></i>All peers (pooled)</span></div>
+      <div class="legend"><span><i style="background:var(--mit)"></i><span class="lg-mit2">MIT</span></span><span><i style="background:var(--peer)"></i>Peer median</span></div>
       <div class="bars" id="hit-band"></div>
     </div>
     <div class="card col">
       <h2>Branch reach: peers vs MIT</h2>
       <p class="note">Share of companies open to each branch family. Peer branch data is thin (see Data health) — read as indicative.</p>
-      <div class="legend"><span><i style="background:var(--mit)"></i><span class="lg-mit2">MIT</span></span><span><i style="background:var(--peer)"></i>All peers (pooled)</span></div>
+      <div class="legend"><span><i style="background:var(--mit)"></i><span class="lg-mit2">MIT</span></span><span><i style="background:var(--peer)"></i>Peer median</span></div>
       <div class="bars" id="hit-branch"></div>
     </div>
   </div>
   <div class="card">
-    <h2>Recruiting at 2+ peer colleges, never seen in MIT exports</h2>
-    <p class="note">The clearest "we are missing out" list. Click a row for the evidence.</p>
+    <h2>Recruiting at 2+ peer colleges in current seasons, never seen in MIT exports</h2>
+    <p class="note">The clearest "we are missing out" list. Only peer evidence from current seasons counts here; older sightings are listed separately in each company's evidence. Click a row for details.</p>
     <div class="controls"><input type="search" id="hit-q" placeholder="Search…"><button class="btn" id="exp-hit">Export (CSV)</button></div>
-    <div class="tablewrap"><table id="hit-tbl"><thead><tr><th class="num">Rank</th><th>Company</th><th class="num">Peers</th><th>Peer colleges</th><th class="num">CTC (LPA)</th><th class="num">Stipend /mo</th></tr></thead><tbody></tbody></table></div>
+    <div class="tablewrap"><table id="hit-tbl"><thead><tr><th class="num">Rank</th><th>Company</th><th class="num">Peers (current)</th><th>Current-season peer colleges</th><th class="num">Peers (any season)</th><th class="num">CTC (LPA)</th><th class="num">Stipend /mo</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
 
@@ -297,13 +298,15 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-2);padding:
     <div class="card col"><h2>What was read</h2><div id="h-sources"></div></div>
     <div class="card col"><h2>How complete the company data is</h2><p class="note">Share of companies with each field. Missing values never remove a company.</p><div id="h-cov"></div></div>
   </div>
+  <div class="card"><h2>Data-quality exceptions (this build)</h2><p class="note">Full list with file, sheet and row: <code>out/dq/exceptions.csv</code>. Salary items waiting for the source owner: <code>out/dq/mit_salary_exceptions.csv</code>.</p><div class="tablewrap" style="max-height:360px"><table id="h-dq"><thead><tr><th>Source</th><th>Severity</th><th>Issue</th><th class="num">Rows</th></tr></thead><tbody></tbody></table></div></div>
+  <div class="card"><h2>Peer data coverage by college</h2><p class="note">% of rows with each field. Seasons shown with row counts; current seasons are ${""}set in <code>config.yaml → policy.peer_current_seasons</code>.</p><div class="tablewrap" style="max-height:none"><table id="h-pcov"><thead><tr><th>College</th><th class="num">Rows</th><th>Seasons (rows)</th><th class="num">Current season %</th><th class="num">Role %</th><th class="num">CTC %</th><th class="num">Stipend %</th><th class="num">Offers %</th><th class="num">Branches %</th><th class="num">Source link %</th></tr></thead><tbody></tbody></table></div></div>
   <div class="card"><h2>Peer sheets</h2><div class="tablewrap" style="max-height:none"><table id="h-sheets"><thead><tr><th>Sheet</th><th>College</th><th class="num">Rows</th><th>Status</th><th>Columns found</th></tr></thead><tbody></tbody></table></div></div>
   <div class="row">
     <div class="card col">
-      <h2>Possible duplicate names — needs a human</h2>
-      <p class="note">Never merged automatically. Tick the true duplicates and copy them into <code>data/aliases.csv</code>.</p>
-      <div class="controls"><button class="btn" id="rv-copy">Copy ticked as aliases.csv rows</button><span class="muted small" id="rv-msg"></span></div>
-      <div class="tablewrap"><table id="h-review"><thead><tr><th></th><th>Name A</th><th>Name B</th><th class="num">Similarity</th></tr></thead><tbody></tbody></table></div>
+      <h2>Company identity review</h2>
+      <p class="note">Names are merged only on evidence (same company domain in our own data and names that differ only by role/location words). Everything else stays separate until someone decides in <code>data/reference/alias_review.csv</code> (column <code>human_decision</code>), then <code>python tools/review_aliases.py</code>.</p>
+      <div class="controls"><select id="rv-filter"><option value="UNRESOLVED">Unresolved</option><option value="SAME">Merged (SAME)</option><option value="DIFFERENT">Different</option><option value="">All</option></select><input type="search" id="rv-q" placeholder="Search names…"><span class="muted small" id="rv-msg"></span></div>
+      <div class="tablewrap"><table id="h-review"><thead><tr><th>Name A</th><th>Name B</th><th class="num">Sim.</th><th>Decision</th><th>Evidence</th></tr></thead><tbody></tbody></table></div>
     </div>
     <div class="card col">
       <h2>Values flagged for a check</h2>
@@ -486,18 +489,19 @@ function openCompany(k) {
   const ext = Object.entries(c.ext);
   $("#dbody").innerHTML = `
     <h3>${esc(c.n)}</h3>
-    <div style="margin:6px 0 10px">${statusChip(c.ms)} ${c.tier ? `<span class="chip">CRM tier: ${esc(c.tier)}</span>` : ""} ${c.own ? `<span class="chip">Owner: ${esc(c.own)}</span>` : ""} ${c.ind ? `<span class="chip">${esc(c.ind)}</span>` : ""}</div>
+    <div style="margin:6px 0 10px">${statusChip(c.ms)} ${c.tier ? `<span class="chip">CRM tier: ${esc(c.tier)}</span>` : ""} ${c.own ? `<span class="chip">Owner: ${esc(c.own)}</span>` : ""} ${c.ind ? `<span class="chip">${esc(c.ind)}</span>` : ""}${c.dom ? ` <span class="chip" title="Company domain found in our own data">${esc(c.dom)}</span>` : ""}${c.arch ? ` <span class="chip lapsed" title="Every current-season drive is marked Archived in the export">archived drive only</span>` : ""}</div>
     <div class="grid2">
       <div><div class="muted small">Rank / score</div><div class="verdict">#${c.r} · ${c.s.toFixed(1)}</div><div class="muted small">Confidence ${Math.round(c.cf * 100)}%${c.crmS != null ? ` · CRM's own score ${c.crmS}` : ""}</div></div>
       <div><div class="muted small">Known numbers</div><div>CTC ${c.ctc != null ? `${fmtCTC(c.ctc)} LPA median (${c.ctcn} pt${c.ctcn > 1 ? "s" : ""}, max ${fmtCTC(c.ctcx)})` : NA} · Stipend ${fmtSt(c.st)} · Offers ${fmtN(c.off)}</div></div>
     </div>
     <h4>Score breakdown</h4>${compRows(c.comp)}
     <h4>Why</h4>${c.why.length ? `<ul class="why">${c.why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : `<p class="muted small">No supporting data yet.</p>`}
-    <h4>External data</h4>${ext.length ? evTable([["Field", r => esc(P.known_fields[r[0]] || r[0])], ["Value", r => esc(r[1].v)], ["Source", r => r[1].url ? `<a href="${esc(r[1].url)}" target="_blank" rel="noopener">${esc(r[1].src)}</a>` : esc(r[1].src)], ["Fetched", r => esc((r[1].at || "").slice(0, 10))]], ext) : `<p class="muted small">Not enriched yet. Run <code>python run.py enrich</code> or add facts via Fit check.</p>`}
-    <h4>MIT drives</h4>${evTable([["Batch", r => r.b], ["Role", r => esc(r.role) || NA], ["Type", r => esc(r.code) || NA], ["CTC", r => r.flag ? `${fmtCTC(r.ctc)} <span class="small muted" data-tip="${esc(r.flag)}">⚑</span>` : fmtCTC(r.ctc)], ["Stipend", r => fmtSt(r.st)], ["CGPA", r => r.cg ?? NA], ["Status", r => esc(r.status)], ["Date", r => esc(r.date)], ["Branches", r => `<span class="small">${esc(r.br) || NA}</span>`]], e.mit)}
+    <h4>External data</h4>${ext.length ? evTable([["Field", r => esc(P.known_fields[r[0]] || r[0])], ["Value", r => esc(r[1].v) + (r[1].note ? `<div class="small muted">${esc(r[1].note)}</div>` : "")], ["Status", r => `<span class="chip ${r[1].ver === "verified" ? "coming" : ""}">${esc(r[1].ver || "unlabelled")}</span>`], ["Period", r => esc(r[1].per) || NA], ["Source", r => r[1].url ? `<a href="${esc(r[1].url)}" target="_blank" rel="noopener">${esc(r[1].src)}</a>` : esc(r[1].src)], ["Fetched", r => esc((r[1].at || "").slice(0, 10))]], ext) : `<p class="muted small">Not researched yet. Run <code>python run.py enrich</code> or add facts via Fit check.</p>`}
+    ${(c.extlog || []).length ? `<p class="small muted">Searched but not recorded: ${c.extlog.map(x => esc(x.field + " — " + x.status + (x.note ? " (" + x.note + ")" : ""))).join("; ")}</p>` : ""}
+    <h4>MIT drives</h4>${evTable([["Batch", r => r.b], ["Role", r => esc(r.role) || NA], ["Type", r => esc(r.code) || NA], ["CTC", r => r.ctc != null ? fmtCTC(r.ctc) : (r.ctc_raw && r.ctc_status !== "zero_undisclosed" ? `<span class="small muted" data-tip="${esc(r.ctc_status)}">raw ${esc(r.ctc_raw)}</span>` : NA)], ["Stipend", r => fmtSt(r.st)], ["CGPA", r => r.cg ?? NA], ["Status", r => esc(r.status) + ((r.flags || []).length ? ` <span class="small" data-tip="${esc(r.flags.join(", "))}" style="color:var(--serious)">⚑ ${r.flags.length}</span>` : "")], ["Date", r => esc(r.date) || `<span class="na" title="Deadline in export is a placeholder">—</span>`], ["Branches", r => `<span class="small">${esc(r.br) || NA}</span>`]], e.mit)}
     ${e.int.length ? `<h4>MIT internship sheet</h4>${evTable([["Season", r => esc(r.season)], ["Stipend", r => fmtSt(r.st)], ["Months", r => r.dur ?? NA], ["CGPA", r => r.cg ?? NA], ["Offers", r => r.off ?? NA], ["Branches", r => `<span class="small">${esc(r.br) || NA}</span>`]], e.int)}` : ""}
     ${e.res.length ? `<h4>MIT results</h4>${evTable([["Batch", r => r.batch], ["Hires", r => r.hires ?? NA], ["Rejected", r => r.rejected ?? NA], ["Converted", r => r.converted ?? NA], ["Waitlisted", r => r.waitlisted ?? NA], ["Notes", r => esc(r.notes)]], e.res)}` : ""}
-    <h4>Peer colleges</h4>${evTable([["College", r => esc(r.col)], ["Year", r => esc(r.yr) || NA], ["Role", r => esc(r.role) || NA], ["CTC", r => r.ctc != null ? fmtCTC(r.ctc) : (r.ctc_raw ? `<span class="small muted" title="Kept as text: not a clear number">${esc(r.ctc_raw.slice(0, 40))}</span>` : NA)], ["Stipend", r => r.st != null ? fmtSt(r.st) : (r.st_raw ? `<span class="small muted">${esc(r.st_raw.slice(0, 30))}</span>` : NA)], ["Type", r => esc(r.kind) || NA], ["Offers", r => r.off != null ? r.off + (r.off_raw && !/^\d+$/.test(r.off_raw) ? `<div class="small muted">${esc(r.off_raw.slice(0, 50))}</div>` : "") : (r.off_raw ? `<span class="small muted">${esc(r.off_raw.slice(0, 50))}</span>` : NA)], ["Branches", r => `<span class="small">${esc(r.br) || NA}</span>`]], e.peer)}
+    <h4>Peer colleges</h4>${evTable([["College", r => esc(r.col)], ["Year", r => (esc(r.yr) || NA) + ((r.flags || []).includes("historical_season") ? ` <span class="chip" title="Older than the current seasons: evidence of past, not current, recruiting">historical</span>` : "") + ((r.flags || []).includes("season_unknown") ? ` <span class="chip">no season</span>` : "")], ["Role", r => esc(r.role) || NA], ["CTC", r => r.ctc != null ? fmtCTC(r.ctc) : (r.ctc_raw ? `<span class="small muted" title="Kept as text: not a clear number">${esc(r.ctc_raw.slice(0, 40))}</span>` : NA)], ["Stipend", r => r.st != null ? fmtSt(r.st) : (r.st_raw ? `<span class="small muted">${esc(r.st_raw.slice(0, 30))}</span>` : NA)], ["Type", r => esc(r.kind) || NA], ["Offers", r => r.status ? `<span class="small muted">${esc(r.status)}</span>` : r.off != null ? r.off + (r.off_raw && !/^\d+$/.test(r.off_raw) ? `<div class="small muted">${esc(r.off_raw.slice(0, 50))}</div>` : "") : (r.off_raw ? `<span class="small muted">${esc(r.off_raw.slice(0, 50))}</span>` : NA)], ["Branches", r => `<span class="small">${esc(r.br) || NA}</span>`]], e.peer)}
     <h4>Outreach history</h4>
     <p class="small muted">${c.cdb} contact(s) in calling DB${c.alum ? `, ${c.alum} alumni` : ""} · ${c.ca} call attempt(s)${c.lc ? `, last ${esc(c.lc)}` : ""}</p>
     ${evTable([["Date", r => esc(r.date)], ["Outcome", r => esc(r.outcome)], ["Remark", r => esc(r.remark) || NA], ["Next", r => esc(r.next) || NA], ["By", r => esc(r.by)]], e.calls)}
@@ -519,34 +523,35 @@ function pairBars(el, rows, aLabel, bLabel, aVar, bVar) {
 
 /* ---------------- hit tab ---------------- */
 function renderHit() {
-  const mitName = `MIT ${B.current}`;
+  const mitName = D.groups[0].name.replace("MIT Manipal ", "MIT ").replace(" (complete season)", " (complete)");
   $("#lg-mit").textContent = mitName; document.querySelectorAll(".lg-mit2").forEach(x => x.textContent = mitName);
-  const mitG = D.groups[0], pool = D.hit.pooled;
+  const mitG = D.groups[0], pool = D.hit.pooled, bs = D.hit.basis || {};
+  $("#hit-basis").innerHTML = `<h2>How this comparison is built</h2><p class="note" style="margin:0">MIT side: <b>${esc(bs.mit)}</b> — the season in progress is not used, because early-season drives are mostly internships and high-paying firms. Peer side: ${esc(bs.peers)}. Role families compare ${(bs.role_colleges || []).length} colleges (${esc((bs.role_colleges || []).join(", "))}); CTC bands ${(bs.ctc_colleges || []).length}; branches ${(bs.branch_colleges || []).length}. ${esc(bs.branch_caveat || "")}</p>`;
   const lagging = Object.entries(D.hit.role).filter(([, v]) => v.gap > 0.02).sort((a, b) => b[1].gap - a[1].gap);
   $("#hit-kpis").innerHTML = [
-    [D.hit.missing_multi_peer_total, "companies at 2+ peers, never at MIT"],
-    [mitG.ctc_median != null ? mitG.ctc_median + " LPA" : "—", `MIT ${B.current} median CTC (${mitG.ctc_known} cos.)`],
-    [pool.ctc_median != null ? pool.ctc_median + " LPA" : "—", `peer median CTC (${pool.ctc_known} cos.)`],
+    [D.hit.missing_multi_peer_total, `at 2+ peers in current seasons, never at MIT (${D.hit.missing_multi_peer_total_any_season} counting older seasons)`],
+    [mitG.ctc_median != null ? mitG.ctc_median + " LPA" : "—", `${mitName} median CTC (${mitG.ctc_known} cos.)`],
+    [pool.ctc_median != null ? pool.ctc_median + " LPA" : "—", `median of peer colleges' median CTC`],
     [lagging.length ? lagging[0][0] : "—", lagging.length ? `biggest role-family gap (+${Math.round(lagging[0][1].gap * 100)} pts at peers)` : "no role family lags"],
   ].map(([v, l]) => `<div class="kpi"><div class="v" style="font-size:${String(v).length > 14 ? 16 : 24}px">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
-  pairBars($("#hit-role"), Object.entries(D.hit.role).map(([f, v]) => ({label: f, a: v.mit_share, b: v.peer_share, note: v.gap > 0.02 ? "MIT lags" : ""})), mitName, "Peers", "--mit", "--peer");
-  pairBars($("#hit-band"), Object.entries(D.hit.ctc_band).map(([f, v]) => ({label: f + " LPA", a: v.mit_share, b: v.peer_share})), mitName, "Peers", "--mit", "--peer");
-  pairBars($("#hit-branch"), Object.entries(D.hit.branch).map(([f, v]) => ({label: FAM_LABEL[f], a: v.mit_share, b: v.peer_share})), mitName, "Peers", "--mit", "--peer");
+  pairBars($("#hit-role"), Object.entries(D.hit.role).map(([f, v]) => ({label: f, a: v.mit_share, b: v.peer_share, note: (v.gap > 0.02 ? "MIT lags · " : "") + `MIT ${v.mit_count}/${v.mit_role_known} cos.`})), mitName, "Peer median", "--mit", "--peer");
+  pairBars($("#hit-band"), Object.entries(D.hit.ctc_band).map(([f, v]) => ({label: f + " LPA", a: v.mit_share, b: v.peer_share})), mitName, "Peer median", "--mit", "--peer");
+  pairBars($("#hit-branch"), Object.entries(D.hit.branch).map(([f, v]) => ({label: FAM_LABEL[f], a: v.mit_share, b: v.peer_share})), mitName, "Peer median", "--mit", "--peer");
   renderHitTable();
 }
 function renderHitTable() {
   const q = $("#hit-q").value.trim().toLowerCase();
   const rows = D.hit.missing_multi_peer.filter(m => !q || m.name.toLowerCase().includes(q) || m.peers.some(p => p.toLowerCase().includes(q)));
-  $("#hit-tbl tbody").innerHTML = rows.map(m => { const c = BY_KEY[m.key]; return `<tr class="click" data-k="${esc(m.key)}"><td class="num">${c ? c.r : ""}</td><td><b>${esc(m.name)}</b></td><td class="num">${m.peers.length}</td><td class="small">${esc(m.peers.join(", "))}</td><td class="num">${fmtCTC(m.ctc)}</td><td class="num">${fmtSt(m.stipend)}</td></tr>`; }).join("");
+  $("#hit-tbl tbody").innerHTML = rows.map(m => { const c = BY_KEY[m.key]; return `<tr class="click" data-k="${esc(m.key)}"><td class="num">${c ? c.r : ""}</td><td><b>${esc(m.name)}</b></td><td class="num">${m.peers.length}</td><td class="small">${esc(m.peers.join(", "))}</td><td class="num">${(m.peers_all || m.peers).length}</td><td class="num">${fmtCTC(m.ctc)}</td><td class="num">${fmtSt(m.stipend)}</td></tr>`; }).join("");
 }
 $("#hit-q").addEventListener("input", renderHitTable);
-$("#exp-hit").onclick = () => downloadCSV("missing_at_mit.csv", D.hit.missing_multi_peer.map(m => ({company: m.name, peer_count: m.peers.length, peers: m.peers.join("; "), ctc_lpa: m.ctc ?? "", stipend: m.stipend ?? "", rank: BY_KEY[m.key]?.r ?? ""})));
+$("#exp-hit").onclick = () => downloadCSV("missing_at_mit.csv", D.hit.missing_multi_peer.map(m => ({company: m.name, current_season_peer_count: m.peers.length, current_season_peers: m.peers.join("; "), any_season_peer_count: (m.peers_all || m.peers).length, ctc_lpa: m.ctc ?? "", stipend: m.stipend ?? "", rank: BY_KEY[m.key]?.r ?? ""})));
 
 /* ---------------- profiles tab ---------------- */
 function covBar(v, label) { return `<span data-tip="${label}: ${Math.round(v * 100)}% of companies"><span class="covbar"><i style="width:${v * 100}%"></i></span></span>`; }
 function renderProfAll() {
   $("#prof-all tbody").innerHTML = D.groups.map((g, i) => `<tr class="pg" data-i="${i}" style="cursor:pointer">
-    <td><b>${esc(g.name)}</b></td><td class="small">${esc(g.seasons.join(", ")) || NA}</td><td class="num">${g.companies}</td>
+    <td><b>${esc(g.name)}</b></td><td class="small">${esc(g.seasons.join(", ")) || NA}${g.rows_without_season ? `<div class="muted">${g.rows_without_season} rows without season</div>` : ""}</td><td class="num">${g.companies}</td>
     <td class="num">${g.overlap_mit_any ?? NA}</td><td class="num">${g.kind === "peer" ? g.not_at_mit_total : NA}</td>
     <td class="num">${fmtCTC(g.ctc_median)}</td><td class="num">${fmtSt(g.stipend_median)}</td>
     <td>${["role", "branches", "ctc", "stipend", "offers"].map(k => covBar(g.coverage[k], k)).join("")}</td></tr>`).join("");
@@ -723,7 +728,9 @@ function renderHealth() {
     ["MIT internship sheet", (h.mit_internship || []).map(x => `${x.file}: ${x.rows} rows`).join("; ") || "none"],
     ["Peer colleges", `${(h.peer_sheets || []).filter(s => s.status === "ok").length} sheets read`],
     ["CRM export", h.crm ? `${h.crm.rows} rows, ${h.crm.companies} companies` : "none"],
-    ["Calling DB", h.outreach_db ? `${h.outreach_db.calls_matched_to_company} calls matched to a company, ${h.outreach_db.calls_unmatched} not matched` : "none"],
+    ["Calling DB", h.outreach_db ? `${h.outreach_db.calls_matched_to_company} of ${h.outreach_db.calls_with_outcome} calls matched to a company (${h.outreach_db.calls_unmatched} not matched, ${h.outreach_db.duplicate_call_events} duplicates); ${h.outreach_db.contacts_company_filled_from_block} contacts took the company named above them in their block` : "none"],
+    ["Company identity", h.identity ? `${h.identity.raw_names} raw name occurrences → ${h.identity.canonical_companies} companies; ${h.identity.aliases_applied} evidence-approved aliases; ${h.identity.unresolved_pairs} look-alike pairs left for review` : ""],
+    ["Build", `${h.build_id || ""} · excluded non-company rows: ${h.excluded_rows ? h.excluded_rows.mit_drive + " MIT, " + h.excluded_rows.peer + " peer" : "—"}`],
     ["MIT results (hires etc.)", h.mit_results?.companies ? `${h.mit_results.companies} companies` : "not provided yet — fill out/mit_results_template.csv"],
     ["External enrichment", h.external?.facts ? `${h.external.facts} facts from ${h.external.files.length} file(s)` : "none yet — run enrich or export from Fit check"],
   ];
@@ -731,18 +738,19 @@ function renderHealth() {
   const cov = {...Object.fromEntries(Object.entries(h.component_coverage).map(([k, v]) => [COMP_LABEL[k] + " (score input)", v]))};
   $("#h-cov").innerHTML = `<table>${Object.entries(cov).map(([k, v]) => `<tr><td>${esc(k)}</td><td style="width:55%"><span class="covbar" style="width:70%"><i style="width:${v * 100}%"></i></span> ${Math.round(v * 100)}%</td></tr>`).join("")}</table>`;
   $("#h-sheets tbody").innerHTML = (h.peer_sheets || []).map(s => `<tr><td>${esc(s.sheet)}</td><td>${esc(s.college || "")}</td><td class="num">${s.rows ?? ""}</td><td>${esc(s.status)}</td><td class="small muted">${esc((s.columns_found || []).join(", "))}</td></tr>`).join("");
-  $("#h-review tbody").innerHTML = D.review.map((r, i) => `<tr><td><input type="checkbox" data-i="${i}"></td><td>${esc(r.name_a)}</td><td>${esc(r.name_b)}</td><td class="num">${r.similarity}</td></tr>`).join("");
+  renderReview();
+  $("#h-dq tbody").innerHTML = (h.dq_issue_summary || []).map(x => `<tr><td>${esc(x.source)}</td><td><span class="chip ${x.severity === "high" ? "lapsed" : ""}">${esc(x.severity)}</span></td><td class="small">${esc(x.issue)}</td><td class="num">${x.count}</td></tr>`).join("");
+  $("#h-pcov tbody").innerHTML = (h.peer_coverage || []).map(x => `<tr><td><b>${esc(x.college)}</b></td><td class="num">${x.rows}</td><td class="small">${esc(x.seasons)}</td><td class="num">${x.rows_current_season_pct}</td><td class="num">${x.role_pct}</td><td class="num">${x.ctc_pct}</td><td class="num">${x.stipend_pct}</td><td class="num">${x.offers_pct}</td><td class="num">${x.branches_pct}</td><td class="num">${x.source_url_pct}</td></tr>`).join("");
   $("#h-flags tbody").innerHTML = (h.flagged_values || []).map(([c, b, ref, f]) => `<tr><td>${esc(c)}<div class="small muted">${esc(ref)}</div></td><td>${b ?? ""}</td><td class="small">${esc(f)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">None.</td></tr>`;
   $("#h-unmapped tbody").innerHTML = (h.unmapped_branch_tokens || []).map(([t, n]) => `<tr><td>${esc(t)}</td><td class="num">${n}</td></tr>`).join("");
 }
-$("#rv-copy").onclick = async () => {
-  const rows = [...document.querySelectorAll("#h-review input:checked")].map(i => D.review[+i.dataset.i]).map(r => `${csvCell(r.name_a)},${csvCell(r.name_b)}`);
-  if (!rows.length) { $("#rv-msg").textContent = "Tick at least one pair."; return; }
-  const txt = rows.join("\n");
-  try { await navigator.clipboard.writeText(txt); $("#rv-msg").textContent = `${rows.length} row(s) copied — paste at the end of data/aliases.csv`; }
-  catch (e) { downloadText("aliases_additions.csv", "alias,canonical\n" + txt); $("#rv-msg").textContent = "Clipboard blocked — downloaded instead."; }
-};
-
+function renderReview() {
+  const f = $("#rv-filter").value, q = $("#rv-q").value.trim().toLowerCase();
+  const rows = D.review.filter(r => (!f || (r.human_decision || r.decision) === f) && (!q || (r.name_a + " " + r.name_b).toLowerCase().includes(q)));
+  $("#rv-msg").textContent = rows.length + " pair(s)";
+  $("#h-review tbody").innerHTML = rows.slice(0, 400).map(r => `<tr><td>${esc(r.name_a)}</td><td>${esc(r.name_b)}</td><td class="num">${esc(r.similarity)}</td><td><span class="chip ${(r.human_decision || r.decision) === "SAME" ? "coming" : ""}">${esc(r.human_decision || r.decision)}</span></td><td class="small muted">${esc(r.evidence)}</td></tr>`).join("");
+}
+$("#rv-filter").onchange = renderReview; $("#rv-q").addEventListener("input", renderReview);
 /* ---------------- csv helpers ---------------- */
 function csvCell(v) { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function downloadText(name, txt) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type: "text/csv"})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }

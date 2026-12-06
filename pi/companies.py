@@ -14,11 +14,11 @@ from collections import defaultdict
 
 from .parse import clean
 
-_SUFFIXES = {
-    "pvt", "private", "ltd", "limited", "inc", "llc", "llp", "plc", "corp", "corporation", "co", "company",
-    "india", "technologies", "technology", "tech", "solutions", "services", "software", "systems",
-    "labs", "group", "global", "the", "gmbh", "sa", "ag", "bv", "and",
-}
+_LEGAL = {"pvt", "private", "ltd", "limited", "inc", "llc", "llp", "plc", "corp", "corporation", "co", "company",
+          "gmbh", "sa", "ag", "bv", "the", "and", "india"}
+_DESCRIPTIVE = {"technologies", "technology", "tech", "solutions", "services", "software", "systems", "labs",
+                "group", "global"}
+_SUFFIXES = _LEGAL | _DESCRIPTIVE
 _KEEP_WHOLE = {"tech mahindra", "the trade desk", "global logic", "globallogic"}
 
 
@@ -33,7 +33,12 @@ def norm_key(name) -> str | None:
     if s in _KEEP_WHOLE:
         return s.replace(" ", "")
     toks = s.split()
+    while len(toks) > 1 and toks[-1] in _LEGAL:
+        toks.pop()
+    core = lambda ts: "".join(t for t in ts if t != "and")
     while len(toks) > 1 and toks[-1] in _SUFFIXES:
+        if toks[-1] in _DESCRIPTIVE and len(core(toks[:-1])) <= 3:
+            break  # "L&T Technology Services" must not collapse to "L&T"; "HCL Tech" stays "hcltech"
         toks.pop()
     while len(toks) > 1 and toks[0] == "the":
         toks.pop(0)
@@ -69,8 +74,8 @@ class Resolver:
         variants = self.names.get(key)
         if not variants:
             return key
-        # most frequent spelling; tie -> longest (usually the fullest name)
-        return sorted(variants.items(), key=lambda kv: (-kv[1], -len(kv[0])))[0][0]
+        # properly cased spellings first (calling sheets are often all lower case), then most frequent
+        return sorted(variants.items(), key=lambda kv: (not any(ch.isupper() for ch in kv[0]), -kv[1], -len(kv[0])))[0][0]
 
     def review_queue(self, keys, min_score: int = 92):
         """Pairs of keys that look like the same company. Suggestions only."""

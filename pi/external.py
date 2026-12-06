@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 from .parse import clean
 
-FACT_COLUMNS = ["company", "field", "value", "source", "fetched_at", "url", "confidence"]
+FACT_COLUMNS = ["company", "field", "value", "source", "fetched_at", "url", "confidence", "period", "verification", "note"]
 
 # fields the model understands; everything else is displayed as-is
 KNOWN_FIELDS = {
@@ -28,11 +28,14 @@ KNOWN_FIELDS = {
     "open_roles": "Open roles", "skills": "Skills asked for", "alumni_count": "MIT alumni at company",
     "peer_colleges_ext": "Peer colleges (external)", "lead_source": "Lead source",
     "why_reach_out": "Why reach out", "website": "Website",
+    "india_presence": "India presence", "funding_last_round": "Last funding round", "listing": "Listing / IPO",
+    "careers_url": "Careers page", "description": "Description",
 }
 
 
 def load_facts(pattern: str, resolver):
     facts = defaultdict(lambda: defaultdict(list))
+    status_rows = defaultdict(list)
     files = sorted(glob.glob(pattern))
     n = 0
     for f in files:
@@ -41,12 +44,22 @@ def load_facts(pattern: str, resolver):
                 key = resolver.key(row.get("company"))
                 field = clean(row.get("field"))
                 value = clean(row.get("value"))
-                if key is None or field is None or value is None:
+                if key is None or field is None:
+                    continue
+                if value is None and (clean(row.get("verification")) or "").lower() not in (
+                        "not found", "not researched", "not applicable", "conflicting", "unknown"):
+                    continue
+                ver = (clean(row.get("verification")) or "").lower()
+                if ver in ("not found", "not researched", "not applicable", "conflicting", "unknown"):
+                    # status rows document the search; they are not values
+                    status_rows[key].append({"field": field, "status": ver, "note": clean(row.get("note")),
+                                             "url": clean(row.get("url")), "fetched_at": clean(row.get("fetched_at"))})
                     continue
                 facts[key][field].append({
                     "value": value, "source": clean(row.get("source")) or os.path.basename(f),
                     "fetched_at": clean(row.get("fetched_at")), "url": clean(row.get("url")),
-                    "confidence": clean(row.get("confidence")),
+                    "confidence": clean(row.get("confidence")), "period": clean(row.get("period")),
+                    "verification": clean(row.get("verification")), "note": clean(row.get("note")),
                 })
                 n += 1
     latest = {}
@@ -55,7 +68,10 @@ def load_facts(pattern: str, resolver):
         for field, vals in fields.items():
             vals.sort(key=lambda v: v["fetched_at"] or "")
             latest[key][field] = {**vals[-1], "history": len(vals)}
-    return latest, {"files": [os.path.basename(f) for f in files], "facts": n}
+    for key, rows in status_rows.items():
+        latest.setdefault(key, {})["_status"] = {"value": rows, "source": "research log"}
+    return latest, {"files": [os.path.basename(f) for f in files], "facts": n,
+                    "companies_with_facts": sum(1 for v in latest.values() if any(k != "_status" for k in v))}
 
 
 def append_facts(path: str, rows: list[dict]):
