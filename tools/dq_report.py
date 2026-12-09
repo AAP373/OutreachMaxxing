@@ -38,12 +38,14 @@ def main():
     have = {os.path.basename(f): hashlib.sha256(open(f, "rb").read()).hexdigest()[:16]
             for f in glob.glob(os.path.join(ROOT, "data", "raw", "original", "*", "*")) if os.path.isfile(f)}
     changed = [m["file"] for m in man if have.get(m["file"]) != m["sha256_16"]]
+    codes = list(csv.DictReader(open(os.path.join(ROOT, "data", "reference", "offer_codes.csv"), encoding="utf-8")))
+    unconf = [c["code"] for c in codes if c["status"] != "CONFIRMED"]
     gates = [
         ("Original source files unchanged since audit", not changed, f"{len(man) - len(changed)}/{len(man)} files match the SHA-256 in audit/source_manifest.csv" + (f"; changed/missing: {', '.join(changed)}" if changed else "")),
         ("No company dropped for missing data", len(master) == h["companies_total"], f"{len(master)} companies in master"),
         ("Independent recomputation of every score matches", all(c["result"] == "PASS" for c in checks), f"{sum(c['result'] == 'PASS' for c in checks)}/{len(checks)} validation checks pass"),
         ("Dashboard figures match the master", tests and all(t["result"] == "PASS" for t in tests), f"{sum(t['result'] == 'PASS' for t in tests)}/{len(tests)} browser tests pass" if tests else "browser tests not run"),
-        ("Offer-type codes confirmed by placement office", False, "all codes UNCONFIRMED; ITES/MRC UNKNOWN"),
+        ("Offer-type codes confirmed by placement office", not unconf, f"{len(codes) - len(unconf)}/{len(codes)} codes CONFIRMED" + (f"; open: {', '.join(unconf)}" if unconf else "")),
         ("Identity review complete", h["identity"]["unresolved_pairs"] == 0, f"{h['identity']['unresolved_pairs']} look-alike pairs await a human decision"),
         ("MIT outcome data (applied/offers/hires) loaded", h["mit_results"]["companies"] > 0, f"{h['mit_results']['companies']} companies — template in out/mit_results_template.csv"),
         ("External hiring signal covers the top of the ranking", h["component_coverage"]["active_hiring"] >= 0.05, f"active hiring known for {h['component_coverage']['active_hiring']:.1%} of companies"),

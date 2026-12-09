@@ -73,7 +73,8 @@ def test_branch_mapping():
     assert branch_families("Electrical and Electronics Engineering, Electronics and Instrumentation Engineering")[0] == ["ELECTRICAL", "ELECTRONICS"]
     assert branch_families("Computer and Communication Engineering")[0] == ["CS_IT"]
     fams, unm = branch_families("EEC, MEC, ET, COE", "Thapar")
-    assert fams == ["CS_IT"] and unm == ["EEC", "MEC", "ET"]           # unknown Thapar codes are not guessed
+    # EEC (Electrical and Computer) and MEC (Mechatronics) confirmed 9 Dec 2026; ET is still unknown and not guessed
+    assert fams == ["CS_IT", "ELECTRICAL", "MECHANICAL_ALLIED"] and unm == ["ET"]
     assert branch_families("CE, E&TC", "PICT")[0] == ["CS_IT", "ELECTRONICS"]
 
 
@@ -92,3 +93,17 @@ def test_company_keys():
     assert norm_key("Dish Networks") == norm_key("Dish Network")
     assert norm_key("Siemens Healthineers") != norm_key("Siemens Energy")
     assert norm_key("Accenture ASE") != norm_key("Accenture")         # merged only through the evidence-based alias table
+
+
+def test_pay_bar():
+    from pi.model import pay_bar
+    tc = {"cs_ctc_lpa": 7, "core_ctc_lpa": 6, "core_borderline_ctc_lpa": 5, "internship_stipend_pm": 30000, "internship_ppo_ctc_lpa": 8}
+    base = {"branch_fams": [], "ctc_median": None, "stipend_median": None, "mass_recruiter": False}
+    assert pay_bar({**base}, tc) == ("Pay unknown", "Stipend unknown")          # missing pay is never a fail
+    assert pay_bar({**base, "ctc_median": 7.5}, tc)[0] == "Meets bar"
+    assert pay_bar({**base, "ctc_median": 6.5, "branch_fams": ["CS_IT"]}, tc)[0] == "Below CS bar"
+    assert pay_bar({**base, "ctc_median": 6.5, "branch_fams": ["MECHANICAL_ALLIED"]}, tc)[0] == "Meets core bar only"
+    assert pay_bar({**base, "ctc_median": 5.5, "branch_fams": ["ALL"]}, tc)[0] == "Borderline (core 5-6 LPA)"
+    assert pay_bar({**base, "ctc_median": 12, "mass_recruiter": True}, tc)[0] == "Mass recruiter (ITES/MRC)"
+    assert pay_bar({**base, "ctc_median": 9, "stipend_median": 40000}, tc)[1] == "Meets internship bar"
+    assert pay_bar({**base, "ctc_median": 6, "stipend_median": 40000}, tc)[1] == "Stipend meets; placement CTC below bar"

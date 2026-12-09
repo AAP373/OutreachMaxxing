@@ -87,7 +87,7 @@ cie,CIVIL,,exact,APPROVED-DEFAULT,
 chemical,CHEMICAL,,contains,APPROVED-DEFAULT,
 ch,CHEMICAL,,exact,APPROVED-DEFAULT,
 che,CHEMICAL,,exact,APPROVED-DEFAULT,
-bt,BIO,,exact,APPROVED-DEFAULT,
+bt,BIO,,exact,CONFIRMED,"Biotechnology (placement cell, 9 Dec 2026)"
 biotechnology,BIO,,contains,APPROVED-DEFAULT,
 bm,BIO,,exact,APPROVED-DEFAULT,
 biomedical,BIO,,contains,APPROVED-DEFAULT,
@@ -100,7 +100,7 @@ open to all,ALL,,exact,APPROVED-DEFAULT,
 b.e. all branches,ALL,,exact,APPROVED-DEFAULT,
 all ug branches,ALL,,exact,APPROVED-DEFAULT,
 ce,CS_IT,PICT,exact,APPROVED-DEFAULT,PICT has no civil dept; CE = Computer Engineering
-eec,,Thapar,exact,UNKNOWN,Thapar code; meaning unconfirmed
-mec,,Thapar,exact,UNKNOWN,Thapar code; meaning unconfirmed
-et,,Thapar,exact,UNKNOWN,Thapar code; meaning unconfirmed
+eec,CS_IT|ELECTRICAL,Thapar,exact,CONFIRMED,"Electrical and Computer Engineering (placement cell, 9 Dec 2026); counts for both CS/IT and Electrical"
+mec,MECHANICAL_ALLIED,Thapar,exact,CONFIRMED,"Mechatronics (placement cell, 9 Dec 2026)"
+et,,Thapar,exact,UNKNOWN,"Thapar code; still unconfirmed (placement cell confirmed BT = Biotechnology, which already maps to Bio)"
 core branches,,,exact,UNKNOWN,Which branches count as core is not stated

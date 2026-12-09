@@ -121,6 +121,7 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-2);padding:
 .covbar{display:inline-block;width:70px;height:7px;background:var(--surface-2);border-radius:4px;vertical-align:middle;overflow:hidden;margin-right:6px}
 .covbar i{display:block;height:100%;background:var(--seq-3)}
 @media (max-width:700px){main{padding:14px}header{padding:14px 14px 0}.grid2{grid-template-columns:1fr}}
+.chip.good{background:color-mix(in srgb,var(--good,#1a7f37) 14%,transparent)}.chip.bad{background:color-mix(in srgb,var(--serious,#c4320a) 14%,transparent)}
 </style>
 </head>
 <body>
@@ -150,6 +151,7 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface-2);padding:
       <select id="f-peer"><option value="">Peer college: any</option></select>
       <select id="f-role"><option value="">Role family: any</option></select>
       <select id="f-branch"><option value="">Branch family: any</option></select>
+      <select id="f-pay" title="MIT pay bar: CS 7 LPA+, core 5-6 LPA+, internship Rs 30k/month + 8 LPA placement"><option value="">Pay bar: any</option></select>
       <select id="f-tier"><option value="">CRM tier: any</option></select>
       <label class="chk"><input type="checkbox" id="f-hidecoming"> Hide companies already coming</label>
       <label class="chk">Min. confidence <input type="range" id="f-conf" min="0" max="100" step="5" value="0" style="width:90px"><span id="f-conf-v">0%</span></label>
@@ -395,6 +397,8 @@ statuses.forEach(s => $("#f-status").insertAdjacentHTML("beforeend", `<option>${
 PEERS.forEach(p => $("#f-peer").insertAdjacentHTML("beforeend", `<option>${esc(p)}</option>`));
 ROLE_FAMS.forEach(p => $("#f-role").insertAdjacentHTML("beforeend", `<option>${esc(p)}</option>`));
 P.all_fams.forEach(p => $("#f-branch").insertAdjacentHTML("beforeend", `<option value="${p}">${FAM_LABEL[p]}</option>`));
+[...new Set(D.companies.map(c => c.pb).filter(Boolean))].sort().forEach(p => $("#f-pay").insertAdjacentHTML("beforeend", `<option>${esc(p)}</option>`));
+function payChip(c) { if (!c.pb) return ""; const cls = c.pb === "Meets bar" ? "good" : c.mr || c.pb.startsWith("Below") ? "bad" : ""; return `<span class="chip ${cls}" data-tip="${esc("Placement: " + c.pb + " · Internship: " + (c.ib || "—"))}">${esc(c.pb)}</span>`; }
 [...new Set(D.companies.map(c => c.tier).filter(Boolean))].sort().forEach(t => $("#f-tier").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
 
 const sl = $("#sliders");
@@ -408,7 +412,7 @@ $("#wreset").onclick = () => { W = {...P.weights}; MODE = P.missing_mode; sl.que
 let rankLimit = 100, rankSort = {k: "rank", dir: 1}, rankRows = [];
 function filtered() {
   const q = $("#q").value.trim().toLowerCase();
-  const st = $("#f-status").value, pe = $("#f-peer").value, ro = $("#f-role").value, br = $("#f-branch").value, ti = $("#f-tier").value;
+  const st = $("#f-status").value, pe = $("#f-peer").value, ro = $("#f-role").value, br = $("#f-branch").value, ti = $("#f-tier").value, pb = $("#f-pay").value;
   const hide = $("#f-hidecoming").checked, minc = +$("#f-conf").value / 100;
   return D.companies.filter(c => {
     if (q && !(c.n.toLowerCase().includes(q) || c.pc.some(p => p.toLowerCase().includes(q)) || c.rf.some(r => r.toLowerCase().includes(q)) || (c.ind || "").toLowerCase().includes(q))) return false;
@@ -417,6 +421,7 @@ function filtered() {
     if (ro && !c.rf.includes(ro)) return false;
     if (br && !(c.bf.includes(br) || c.bf.includes("ALL"))) return false;
     if (ti && c.tier !== ti) return false;
+    if (pb && c.pb !== pb) return false;
     if (hide && c.ms.startsWith("Coming")) return false;
     if (c.cf < minc - 1e-9) return false;
     return true;
@@ -442,20 +447,20 @@ function renderRank(reset) {
     <td>${scoreBar(c.s)}</td><td class="num conf ${c.cf < .4 ? "low" : ""}">${Math.round(c.cf * 100)}%</td>
     <td>${statusChip(c.ms)}</td>
     <td class="num" data-tip="${esc(c.pc.join(", ") || "No peer data")}">${c.pc.length || NA}</td>
-    <td class="num">${fmtCTC(c.ctc)}</td><td class="num">${fmtSt(c.st)}</td><td class="num">${fmtN(c.off)}</td>
+    <td class="num">${fmtCTC(c.ctc)}<div>${payChip(c)}</div></td><td class="num">${fmtSt(c.st)}</td><td class="num">${fmtN(c.off)}</td>
     <td>${c.rf.slice(0, 2).map(r => `<span class="chip">${esc(r)}</span>`).join("") || NA}</td>
     <td>${outreachCell(c)}</td></tr>`).join("");
   $("#rank-count").textContent = `Showing ${Math.min(rankLimit, rows.length).toLocaleString()} of ${rows.length.toLocaleString()} companies`;
   $("#rank-more").style.display = rows.length > rankLimit ? "" : "none";
 }
-["#q", "#f-status", "#f-peer", "#f-role", "#f-branch", "#f-tier", "#f-hidecoming"].forEach(s => $(s).addEventListener("input", () => renderRank(true)));
+["#q", "#f-status", "#f-peer", "#f-role", "#f-branch", "#f-tier", "#f-pay", "#f-hidecoming"].forEach(s => $(s).addEventListener("input", () => renderRank(true)));
 $("#f-conf").addEventListener("input", e => { $("#f-conf-v").textContent = e.target.value + "%"; renderRank(true); });
 $("#rank-more").onclick = () => { rankLimit += 100; renderRank(); };
 document.querySelectorAll("#rank-tbl th.sort").forEach(th => th.onclick = () => {
   const k = th.dataset.k; rankSort = {k, dir: rankSort.k === k ? -rankSort.dir : (k === "rank" || k === "n" ? 1 : -1)}; renderRank(true);
 });
 document.addEventListener("click", e => { const tr = e.target.closest("tr.click[data-k]"); if (tr) openCompany(tr.dataset.k); });
-$("#exp-rank").onclick = () => downloadCSV("ranking_view.csv", rankRows.map(c => ({rank: c.r, company: c.n, score: c.s, confidence: Math.round(c.cf * 100), mit_status: c.ms, crm_status: c.cs || "", tier: c.tier || "", industry: c.ind || "", peer_colleges: c.pc.join("; "), ctc_lpa: c.ctc ?? "", stipend: c.st ?? "", known_offers: c.off ?? "", role_families: c.rf.join("; "), calls: c.ca, last_outcome: c.lo || "", why: c.why.join(" | ")})));
+$("#exp-rank").onclick = () => downloadCSV("ranking_view.csv", rankRows.map(c => ({rank: c.r, company: c.n, score: c.s, confidence: Math.round(c.cf * 100), mit_status: c.ms, crm_status: c.cs || "", tier: c.tier || "", industry: c.ind || "", peer_colleges: c.pc.join("; "), ctc_lpa: c.ctc ?? "", pay_bar: c.pb || "", internship_bar: c.ib || "", stipend: c.st ?? "", known_offers: c.off ?? "", role_families: c.rf.join("; "), calls: c.ca, last_outcome: c.lo || "", why: c.why.join(" | ")})));
 
 function renderRankKpis() {
   const n = D.companies.length;
@@ -702,7 +707,8 @@ $("#fx-export").onclick = () => {
 
 /* ---------------- reapproach tab ---------------- */
 const RM = [["reap", `Placements: came for ${B.previous}, not (yet) for ${B.current}`, `These companies ran drives for the ${B.previous} batch and have no drive in the ${B.current} export. Sorted by overall rank.`],
-            ["reap_int", `Internships: came for ${B.current}, not (yet) for ${B.internship}`, `The ${B.internship} internship season has only just started, so many of these may still come. Use as an early nudge list.`]];
+            ["reap_int", `Internships: came for ${B.current}, not (yet) for ${B.internship}`, `The ${B.internship} internship season has only just started, so many of these may still come. Use as an early nudge list.`],
+            ["react", `Reactivate: ${B.current} drive only archived or a competition`, `These count as visits for ${B.current}, but the only drives are archived or competitions, so the company has not actually come yet. Reach out to reactivate.`]];
 RM.forEach(([k, l], i) => $("#reap-mode").insertAdjacentHTML("beforeend", `<option value="${k}">${esc(l)} (${D[k].length})</option>`));
 function reapRows() {
   const mode = $("#reap-mode").value, q = $("#reap-q").value.trim().toLowerCase(), nc = $("#reap-nocall").checked;
@@ -713,13 +719,13 @@ function renderReap() {
   const mode = $("#reap-mode").value; $("#reap-note").textContent = RM.find(x => x[0] === mode)[2];
   $("#reap-tbl tbody").innerHTML = reapRows().map(r => `<tr class="click" data-k="${esc(r.key)}"><td class="num">${r.rank}</td><td><b>${esc(r.name)}</b>${r.other_batches.length ? `<div class="small muted">also batch ${r.other_batches.join(", ")}</div>` : ""}</td>
     <td class="num">${r.drives}</td><td class="small">${esc(r.roles.slice(0, 3).join("; ")) || NA}</td><td>${r.offer_codes.map(c => `<span class="chip">${esc(c)}</span>`).join("") || NA}</td>
-    <td class="num">${fmtCTC(r.ctc)}</td><td class="num">${fmtSt(r.stipend)}</td><td class="small">${esc(r.last_date) || NA}</td>
+    <td class="num">${fmtCTC(r.ctc)}${BY_KEY[r.key] ? `<div>${payChip(BY_KEY[r.key])}</div>` : ""}${r.reason ? `<div class="small muted">${esc(r.reason)}</div>` : ""}</td><td class="num">${fmtSt(r.stipend)}</td><td class="small">${esc(r.last_date) || NA}</td>
     <td>${r.crm_status_new ? `<span class="chip">${esc(r.crm_status_new)}</span>` : NA}${r.crm_owner ? `<div class="small muted">${esc(r.crm_owner)}</div>` : ""}</td>
     <td class="small">${r.call_attempts ? `${r.call_attempts} · ${esc(r.last_outcome || "")}<div class="muted">${esc(r.last_call || "")}</div>` : '<span class="na">not called</span>'}</td>
     <td class="num">${r.peer_count || NA}</td></tr>`).join("");
 }
 ["#reap-mode", "#reap-q", "#reap-nocall"].forEach(s => $(s).addEventListener("input", renderReap));
-$("#exp-reap").onclick = () => downloadCSV($("#reap-mode").value + ".csv", reapRows().map(r => ({rank: r.rank, company: r.name, drives: r.drives, roles: r.roles.join("; "), offer_types: r.offer_codes.join("; "), ctc_lpa: r.ctc ?? "", stipend: r.stipend ?? "", last_drive: r.last_date || "", crm_status: r.crm_status_new || "", owner: r.crm_owner || "", calls: r.call_attempts, last_outcome: r.last_outcome || "", peer_colleges: r.peer_count})));
+$("#exp-reap").onclick = () => downloadCSV($("#reap-mode").value + ".csv", reapRows().map(r => ({rank: r.rank, company: r.name, drives: r.drives, roles: r.roles.join("; "), offer_types: r.offer_codes.join("; "), ctc_lpa: r.ctc ?? "", pay_bar: r.pay_bar || "", reason: r.reason || "", stipend: r.stipend ?? "", last_drive: r.last_date || "", crm_status: r.crm_status_new || "", owner: r.crm_owner || "", calls: r.call_attempts, last_outcome: r.last_outcome || "", peer_colleges: r.peer_count})));
 
 /* ---------------- health tab ---------------- */
 function renderHealth() {

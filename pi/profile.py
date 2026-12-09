@@ -56,7 +56,7 @@ def _group_profile(name, recs, mit_cur_keys, mit_any_keys, companies, kind):
                 missing.append({"key": k, "name": c.get("name", k), "ctc": c.get("ctc_median"),
                                 "stipend": c.get("stipend_median"), "peers": len(c.get("peer_colleges", [])),
                                 "score": c.get("score"), "rank": c.get("rank")})
-        missing.sort(key=lambda m: (-(m["ctc"] or 0), -(m["stipend"] or 0), -m["peers"]))
+        missing.sort(key=lambda m: (-(m["ctc"] or 0), -(m["stipend"] or 0), -m["peers"], m["key"]))
     pct = lambda d, base: {f: round(d[f] / base, 3) if base else None for f in d}
     return {
         "name": name, "kind": kind, "companies": n, "records": len(recs),
@@ -161,7 +161,7 @@ def build_profiles(cfg, mit, mit_int, peers, companies):
         return c.get("peer_colleges_current", [])
     multi_missing = sorted(
         [c for c in companies.values() if len(cur_peers(c)) >= 2 and not c["mit_batches"] and c["mit_status"] == "Never in MIT exports"],
-        key=lambda c: (-len(cur_peers(c)), -(c["ctc_median"] or 0)))
+        key=lambda c: (-len(cur_peers(c)), -(c["ctc_median"] or 0), c["key"]))  # key breaks ties: same order on every machine
     multi_missing_any = [c for c in companies.values() if len(c["peer_colleges"]) >= 2 and not c["mit_batches"]
                          and c["mit_status"] == "Never in MIT exports"]
     hit = {
@@ -216,6 +216,39 @@ def build_reapproach(cfg, companies, mit, older, newer, odb):
                 "call_attempts": c["call_attempts"], "last_call": c["last_call"], "last_outcome": c["last_outcome"],
                 "peer_count": len(c["peer_colleges"]),
                 "hires_known": sum((x.get("hires") or 0) for x in c["_crm"] if x["batch"] == older) or None,
+                "pay_bar": c.get("pay_bar"), "mass_recruiter": c.get("mass_recruiter"),
             })
+    rows.sort(key=lambda r: (r["rank"] or 1e9))
+    return rows
+
+
+def build_reactivate(cfg, companies, mit, batch):
+    """Companies whose only drives for `batch` are archived or competitions: they count as visits,
+    but the company has not actually come yet, so they are listed for reactivation."""
+    by = defaultdict(list)
+    for r in mit:
+        if r["batch"] == batch:
+            by[r["key"]].append(r)
+    rows = []
+    for k, ds in by.items():
+        arch = all(d.get("archived") for d in ds)
+        comp = all("possible_competition" in d.get("flags", []) for d in ds)
+        if not (arch or comp):
+            continue
+        if any((d.get("status") or "").lower() == "completed" for d in ds):
+            continue  # a completed drive means the company did come
+        c = companies[k]
+        rows.append({
+            "key": k, "name": c["name"], "rank": c.get("rank"), "score": c.get("score"),
+            "reason": "only archived drive(s)" if arch and not comp else "only competition(s)" if comp and not arch else "archived competition",
+            "drives": len(ds), "roles": sorted({d["role"] for d in ds if d.get("role")}),
+            "offer_codes": sorted({d.get("offer_code") for d in ds if d.get("offer_code")}),
+            "statuses": sorted({d.get("status") for d in ds if d.get("status")}),
+            "last_date": max([d["date"] for d in ds if d.get("date")] or [None], key=lambda x: x or ""),
+            "ctc": c["ctc_median"], "stipend": c["stipend_median"], "pay_bar": c.get("pay_bar"),
+            "crm_status_new": c["crm_status_cur"], "crm_owner": c.get("crm_owner"),
+            "call_attempts": c["call_attempts"], "last_call": c["last_call"], "last_outcome": c["last_outcome"],
+            "peer_count": len(c["peer_colleges"]), "other_batches": [x for x in c["mit_batches"] if x != batch],
+        })
     rows.sort(key=lambda r: (r["rank"] or 1e9))
     return rows

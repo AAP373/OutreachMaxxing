@@ -55,6 +55,7 @@ def _company_payload(c):
                 for f, v in c["external"].items() if f != "_status"},
         "extlog": (c["external"].get("_status") or {}).get("value", []),
         "dom": c.get("domain"), "pcc": c.get("peer_colleges_current", []), "pns": c.get("peer_newest_season", {}),
+        "pb": c.get("pay_bar"), "ib": c.get("intern_bar"), "mr": bool(c.get("mass_recruiter")),
         "arch": c.get("mit_cur_archived_only"), "comp_only": c.get("mit_cur_competition_only"),
         "conv": c.get("converted_contacts"), "rej": c.get("rejections"),
         "ev": {"mit": ev_mit, "int": ev_int, "peer": ev_peer, "calls": calls, "fup": fups[-3:], "crm": crm,
@@ -62,7 +63,7 @@ def _company_payload(c):
     }
 
 
-def render(cfg, companies, groups, hit, reap, reap_int, params, priors, report, review, path):
+def render(cfg, companies, groups, hit, reap, reap_int, params, priors, report, review, path, react=None):
     comps = sorted(companies.values(), key=lambda c: c["rank"])
     payload = {
         "meta": {"college": cfg["college"], "built": report["built_at"], "batches": cfg["batches"],
@@ -73,7 +74,7 @@ def render(cfg, companies, groups, hit, reap, reap_int, params, priors, report, 
                    "ctc_sorted": params["ctc_sorted"], "st_sorted": params["stipend_sorted"],
                    "hit_role": hit["role"], "call_signal": CALL_SIGNAL, "crm_signal": CRM_SIGNAL,
                    "all_fams": ALL_FAMS, "known_fields": KNOWN_FIELDS},
-        "groups": groups, "hit": hit, "reap": reap, "reap_int": reap_int,
+        "groups": groups, "hit": hit, "reap": reap, "reap_int": reap_int, "react": react or [],
         "health": {k: v for k, v in report.items() if not k.startswith("_")},
         "review": [r for r in review if (r.get("human_decision") or r.get("decision")) in ("UNRESOLVED", "SAME", "DIFFERENT")][:600],
     }

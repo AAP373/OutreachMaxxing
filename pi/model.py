@@ -116,8 +116,9 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext, 
         logo = next((r.get("logo") for r in g["mit"] if r.get("logo")), None) or \
             next((c.get("logo") for c in crm_rows if c.get("logo")), None)
         industry = (e.get("industry") or {}).get("value") or next((c["sector"] for c in crm_rows if c.get("sector")), None)
+        mass = any((r.get("offer_code") or "").upper().replace(" ", "") == "ITES/MRC" for r in g["mit"])
         companies[k] = {
-            "key": k, "name": resolver.display(k), "logo": logo,
+            "key": k, "name": resolver.display(k), "logo": logo, "mass_recruiter": mass,
             "mit_batches": batches, "mit_status": mit_status,
             "mit_cur_drives": len(cur_drives), "mit_prev_drives": len(prev_drives),
             "crm_status_cur": crm_cur_status,
@@ -146,7 +147,42 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext, 
             "external": {f: v for f, v in e.items()},
             "_g": g, "_crm": crm_rows, "_odb": o, "_results": results.get(k, []),
         }
+    tc = cfg.get("target_criteria")
+    if tc:
+        for c in companies.values():
+            c["pay_bar"], c["intern_bar"] = pay_bar(c, tc)
     return companies
+
+
+def pay_bar(c, tc):
+    """Label a company against the placement cell's pay bar. Missing pay stays 'Pay unknown'."""
+    fams = set(c["branch_fams"])
+    cs_aud = not fams or "ALL" in fams or "CS_IT" in fams
+    core_aud = not fams or "ALL" in fams or bool(fams - {"CS_IT"})
+    ctc, st = c["ctc_median"], c["stipend_median"]
+    if c.get("mass_recruiter"):
+        place = "Mass recruiter (ITES/MRC)"
+    elif ctc is None:
+        place = "Pay unknown"
+    elif ctc >= tc["cs_ctc_lpa"]:
+        place = "Meets bar"
+    elif ctc >= tc["core_ctc_lpa"]:
+        place = "Meets core bar only" if core_aud else "Below CS bar"
+    elif ctc >= tc["core_borderline_ctc_lpa"]:
+        place = "Borderline (core 5-6 LPA)" if core_aud else "Below CS bar"
+    else:
+        place = "Below bar"
+    if st is None:
+        intern = "Stipend unknown"
+    elif st < tc["internship_stipend_pm"]:
+        intern = "Below internship bar"
+    elif ctc is None:
+        intern = "Stipend meets; placement CTC unknown"
+    elif ctc >= tc["internship_ppo_ctc_lpa"]:
+        intern = "Meets internship bar"
+    else:
+        intern = "Stipend meets; placement CTC below bar"
+    return place, intern
 
 
 def compute_components(cfg, companies, hit_index):

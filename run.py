@@ -9,6 +9,7 @@ Outputs (out/):
     dashboard.html        searchable dashboard (open in any browser)
     company_master.csv    one row per company, every feature + score
     reapproach.csv        companies that came for the previous batch but not the current one
+    reactivate.csv        current-batch drives that are only archived or competitions: counted as visits, to reactivate
     college_profiles.json profiling per college + 'where MIT takes a hit'
     review_queue.csv      possible duplicate company names to approve in data/aliases.csv
     data_health.json      what was read, what was matched, what is missing
@@ -31,7 +32,7 @@ from pi import ingest  # noqa: E402
 from pi.companies import Resolver  # noqa: E402
 from pi.external import KNOWN_FIELDS, load_facts  # noqa: E402
 from pi.model import COMPONENTS, build_companies, compute_components, score_all, why_text  # noqa: E402
-from pi.profile import build_profiles, build_reapproach  # noqa: E402
+from pi.profile import build_profiles, build_reactivate, build_reapproach  # noqa: E402
 
 
 def load_cfg():
@@ -71,6 +72,7 @@ def build(cfg):
     cur, prev, ib = cfg["batches"]["current"], cfg["batches"]["previous"], cfg["batches"]["internship"]
     reap = build_reapproach(cfg, companies, mit, prev, cur, odb)
     reap_int = build_reapproach(cfg, companies, mit, cur, ib, odb)
+    react = build_reactivate(cfg, companies, mit, cur)
     for c in companies.values():
         c["why"] = why_text(c, cfg)
 
@@ -92,6 +94,7 @@ def build(cfg):
     _write_master(companies, os.path.join(out, "company_master.csv"))
     _write_rows(reap, os.path.join(out, "reapproach.csv"))
     _write_rows(reap_int, os.path.join(out, "reapproach_internships.csv"))
+    _write_rows(react, os.path.join(out, "reactivate.csv"))
     _write_results_template(companies, mit, cur, prev, os.path.join(out, "mit_results_template.csv"))
     with open(os.path.join(out, "college_profiles.json"), "w", encoding="utf-8") as f:
         json.dump({"groups": groups, "hit": hit}, f, indent=1, default=str)
@@ -101,7 +104,7 @@ def build(cfg):
 
     from pi.dashboard import render
     render(cfg, companies, groups, hit, reap, reap_int, params, priors, report, review,
-           os.path.join(out, "dashboard.html"))
+           os.path.join(out, "dashboard.html"), react=react)
     print(f"Built {len(companies)} companies -> out/dashboard.html (build {report['build_id']})")
     return companies
 
@@ -149,7 +152,8 @@ def _write_master(companies, path):
     cols = ["rank", "name", "score", "confidence", "mit_status", "crm_status_cur", "crm_tier", "industry",
             "peer_colleges", "ctc_median", "ctc_max", "stipend_median", "offers_known", "branch_fams", "role_fams",
             "offer_kinds", "contacts_in_db", "alumni_contacts_db", "call_attempts", "last_call", "last_outcome",
-            "crm_score"] + [f"c_{k}" for k in COMPONENTS] + ["external_fields", "why"]
+            "crm_score"] + [f"c_{k}" for k in COMPONENTS] + ["external_fields", "why", "pay_bar", "intern_bar",
+                                                             "mass_recruiter"]
     rows = []
     for c in sorted(companies.values(), key=lambda c: c["rank"]):
         r = {k: c.get(k) for k in cols if not k.startswith("c_")}

@@ -2,6 +2,15 @@
 
 Every change is also in git (`git log`, `git diff f864e3f..HEAD`). Issue IDs refer to `audit/issue_register.csv`.
 
+## v0.3 — 9 Dec 2026 (placement-cell answers)
+- Offer codes confirmed (P, 8I, 7I, SI, ITES/MRC); internship durations removed from labels because they were not stated (DQ-010).
+- ITES/MRC drives mark a company as a mass recruiter: still a visit, labelled as not a priority target.
+- Pay bar added (`config.yaml` `target_criteria`): CS 7 LPA+, core 5–6 LPA+ (5–6 borderline), internship Rs 30,000/month + 8 LPA placement. Labels `pay_bar` and `intern_bar` in `company_master.csv`, the re-approach lists and a dashboard filter. Scores and weights unchanged (DQ-033).
+- Archived drives and competitions confirmed as visits; companies whose only current-batch drives are archived or competitions (and none completed) go to `out/reactivate.csv` and a new "Reactivate" mode on the Re-approach tab (DQ-013).
+- Thapar EEC → CS/IT + Electrical, MEC → Mechanical & allied, BT → Bio confirmed; a branch token can now map to two families. ET still unknown (DQ-019).
+- Removed the superseded v0.1 folder `placement-intel/` from the repo (its history stays in git; it never held raw data or personal data).
+- `SI List 2024-25.xlsx` confirmed not an input.
+
 ## v0.2 — 6 Dec 2026 (audit and repair)
 
 ### Data handling

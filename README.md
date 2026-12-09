@@ -31,6 +31,10 @@ Open `out/dashboard.html` in any browser. No server needed.
 * **Originals are never edited.** Files in `data/raw/original/` are read-only inputs; their hashes are in `audit/source_manifest.csv`.
 * Settings (batches, weights, policies, refresh intervals) are in `config.yaml`; mappings (branches, roles, offer codes, colleges, aliases) are in `data/reference/`.
 
+## Pay bar and reactivation
+* `config.yaml` → `target_criteria` holds the placement cell's pay bar (CS 7 LPA+, core 5–6 LPA+, internship Rs 30k/month + 8 LPA). Each company gets a `pay_bar` label; ITES/MRC companies are labelled mass recruiters. Labels never change scores.
+* `out/reactivate.csv`: companies whose only current-batch drives are archived or competitions. They count as visits but have not actually come yet.
+
 ## Checking a build
 ```
 python tools/validate.py         # independent recomputation of the ranking (must be 0 failed)

@@ -253,7 +253,7 @@ def _branch_map():
             if not r["family"]:
                 unknown.add((r.get("college", ""), tok)); continue
             if r.get("college"):
-                per[(r["college"], tok)] = r["family"]
+                per[(r["college"], tok)] = [x for x in r["family"].split("|") if x]
             else:
                 gen[tok] = (r["family"], r.get("match", "exact"))
         _BRANCH_CACHE = (gen, per, unknown)
@@ -273,8 +273,10 @@ def branch_families(text, college: str | None = None, overrides: dict | None = N
         if not t:
             continue
         tl = re.sub(r"\s+", " ", t.lower())
-        if college and (college, tl) in per:
-            fams.add(per[(college, tl)]); continue
+        first = re.split(r"[\s(]", tl, 1)[0]
+        if college and ((college, tl) in per or (college, first) in per):
+            # a family cell may list several families, e.g. "CS_IT|ELECTRICAL"
+            fams.update(per.get((college, tl)) or per[(college, first)]); continue
         if (overrides or {}).get(college or "", {}).get(t):
             fams.add(overrides[college][t]); continue
         if (college or "", tl) in unknown or ("", tl) in unknown:
