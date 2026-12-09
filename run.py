@@ -39,7 +39,7 @@ def load_cfg():
     with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     for k, v in cfg["inputs"].items():
-        cfg["inputs"][k] = os.path.join(ROOT, v)
+        cfg["inputs"][k] = [os.path.join(ROOT, x) for x in v] if isinstance(v, list) else os.path.join(ROOT, v)
     cfg["_root"] = ROOT
     return cfg
 
@@ -92,6 +92,7 @@ def build(cfg):
     out = os.path.join(ROOT, "out")
     os.makedirs(out, exist_ok=True)
     _write_master(companies, os.path.join(out, "company_master.csv"))
+    _write_enrichment_targets(companies, res, reap, react, os.path.join(out, "datasets", "enrichment_targets.csv"))
     _write_rows(reap, os.path.join(out, "reapproach.csv"))
     _write_rows(reap_int, os.path.join(out, "reapproach_internships.csv"))
     _write_rows(react, os.path.join(out, "reactivate.csv"))
@@ -148,25 +149,68 @@ def _write_rows(rows, path):
             w.writerow({k: ("; ".join(map(str, v)) if isinstance(v, list) else v) for k, v in r.items()})
 
 
+API_FIELDS = {  # field -> which provider fills it
+    "active_hiring": "JSearch", "job_posts_30d": "JSearch", "open_roles": "JSearch",
+    "hq_location": "SerpAPI", "employee_count": "SerpAPI", "industry": "SerpAPI",
+    "funding_recent": "funding feeds", "revenue_growth_pct": "manual research", "alumni_count": "PhantomBuster",
+}
+
+
+def _domain_conf(c):
+    ev = (c.get("domain_evidence") or {}).get(c.get("domain")) or []
+    s_ = " ".join(ev)
+    if not c.get("domain"):
+        return ""
+    return "high" if ("email_domain" in s_ or "crm_website" in s_) else "low (logo URL only)"
+
+
+def _write_enrichment_targets(companies, res, reap, react, path):
+    """One row per company, in ranking order: what to search for, how to recognise the right company,
+    and which API fields are still missing. Input for `python run.py enrich` and for manual research."""
+    reap_k, react_k = {r["key"] for r in reap}, {r["key"] for r in react}
+    rows = []
+    for c in sorted(companies.values(), key=lambda c: c["rank"]):
+        variants = sorted((res.names.get(c["key"]) or {}).keys(), key=lambda v: (-res.names[c["key"]][v], v))
+        have = {k for k, v in c["external"].items() if k != "_status"}
+        searched = {r["field"]: r["status"] for r in (c["external"].get("_status") or {}).get("value", [])}
+        missing = [f for f in API_FIELDS if f not in have]
+        ambiguous = len(c["key"]) <= 4 or c["key"] in {"eternal", "apple", "harness", "quince", "stride", "turing",
+                                                          "pattern", "searce", "opus", "zeta", "graviton"}
+        rows.append({
+            "priority": c["rank"], "key": c["key"], "search_name": c["name"], "name_variants": " | ".join(variants[:8]),
+            "domain": c.get("domain") or "", "domain_sources": "; ".join(f"{d} ({', '.join(sorted(set(s)))})"
+                                                                         for d, s in (c.get("domain_evidence") or {}).items()),
+            "domain_confidence": _domain_conf(c),
+            "needs_domain_check": "yes" if ambiguous and _domain_conf(c) != "high" else "",
+            "mit_status": c["mit_status"], "pay_bar": c.get("pay_bar") or "",
+            "on_reapproach_list": "yes" if c["key"] in reap_k else "", "on_reactivate_list": "yes" if c["key"] in react_k else "",
+            "peer_colleges": len(c["peer_colleges"]), "confidence": c["confidence"],
+            "missing_api_fields": "; ".join(f"{f} ({API_FIELDS[f]})" for f in missing),
+            "already_searched_not_found": "; ".join(f"{f}: {st}" for f, st in searched.items()),
+        })
+    _write_rows(rows, path)
+
+
 def _write_master(companies, path):
     cols = ["rank", "name", "score", "confidence", "mit_status", "crm_status_cur", "crm_tier", "industry",
             "peer_colleges", "ctc_median", "ctc_max", "stipend_median", "offers_known", "branch_fams", "role_fams",
             "offer_kinds", "contacts_in_db", "alumni_contacts_db", "call_attempts", "last_call", "last_outcome",
             "crm_score"] + [f"c_{k}" for k in COMPONENTS] + ["external_fields", "why", "pay_bar", "intern_bar",
-                                                             "mass_recruiter"]
+                                                             "mass_recruiter", "mit_hires"]
     rows = []
     for c in sorted(companies.values(), key=lambda c: c["rank"]):
         r = {k: c.get(k) for k in cols if not k.startswith("c_")}
         r.update({f"c_{k}": c["components"].get(k) for k in COMPONENTS})
         r["external_fields"] = "; ".join(f"{k}={v['value']}" for k, v in c["external"].items())
         r["why"] = " | ".join(c["why"])
+        r["mit_hires"] = "; ".join(f"{b}: {int(n)}" for b, n in sorted(c.get("mit_hires", {}).items()))
         rows.append(r)
     _write_rows(rows, path)
 
 
 def _write_results_template(companies, mit, cur, prev, path):
-    """One row per company x batch that ran a drive. Counts are left blank: they must come from
-    the placement office. CRM 'hires' is shown for reference only (its meaning is unconfirmed)."""
+    """One row per company x batch that ran a drive. 'hires' is pre-filled from the CRM (students finally
+    selected); the other counts stay blank until the placement office has them. Optional input."""
     seen, rows = set(), []
     for r in sorted(mit, key=lambda r: (-(r["batch"] or 0), r["company_raw"] or "")):
         if r["batch"] not in (cur, prev):
@@ -176,13 +220,14 @@ def _write_results_template(companies, mit, cur, prev, path):
             continue
         seen.add(k)
         drives = [x for x in mit if x["key"] == r["key"] and x["batch"] == r["batch"]]
-        crm_h = [x.get("hires") for x in companies[r["key"]]["_crm"] if x["batch"] == r["batch"] and x.get("hires") is not None]
+        c = companies[r["key"]]
+        h = c.get("mit_hires", {}).get(r["batch"])
         rows.append({"company": companies[r["key"]]["name"], "batch": r["batch"],
                      "drive_ids": "; ".join(sorted({x["drive_id"] for x in drives})),
                      "offer_codes": "; ".join(sorted({x["offer_code"] or "" for x in drives})),
-                     "applied": "", "shortlisted": "", "offers": "", "hires": "", "rejected": "",
-                     "converted_ppo": "", "waitlisted": "", "offers_declined": "",
-                     "crm_hires_reference_only": crm_h[0] if crm_h else "", "notes": "",
+                     "applied": "", "shortlisted": "", "offers": "", "hires": "" if h is None else int(h),
+                     "hires_source": c.get("mit_hires_source", {}).get(r["batch"], ""), "rejected": "",
+                     "converted_ppo": "", "waitlisted": "", "offers_declined": "", "notes": "",
                      "source_document": "", "entered_by": "", "entered_on": ""})
     _write_rows(rows, path)
 

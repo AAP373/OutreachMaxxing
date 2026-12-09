@@ -16,7 +16,9 @@ inputs:
   mit_drives: "data/raw/original/mit_drives/*.csv"
   mit_internship: "data/raw/original/mit_internship/*.xlsx"
   mit_results: "data/raw/original/mit_results/*.csv"        # optional: hires / rejected / converted / waitlisted
-  peers: "data/raw/original/peers/*.xlsx"                     # one sheet per peer college (any number of sheets)
+  peers:                                                       # one sheet per peer college (any number of sheets)
+    - "data/raw/original/peers/*.xlsx"
+    - "data/raw/derived/peers/*.xlsx"                          # built by tools/build_peer_updates.py from data/raw/original/peer_sources/
   outreach_db: "data/raw/original/outreach_db/*.xlsx"         # calling database (RAW_NUMBERS, CALL_LOG, ...)
   crm: "data/raw/original/crm/*.csv"                          # CRM leads export
   external: "data/external/*.csv"                    # long-format enrichment facts (API caches + manual)
@@ -39,7 +41,7 @@ policy:
   count_competitions_as_visit: true        # ...and so do competitions; if the company has not actually come yet
                                            # it is listed for reactivation (out/reactivate.csv)
   mit_ctc_zero_means_undisclosed: true     # confirmed by the export layout, still to be confirmed by owner
-  peer_current_seasons: [2025, 2026]       # peer evidence older than this is shown as "historical"
+  peer_current_seasons: [2025, 2026]       # like-for-like seasons for "where we take a hit"; newer seasons (2027) still count as current evidence
   mit_complete_batch: 2026                 # last fully completed MIT season, used for like-for-like comparisons
 
 # MIT offer-type codes: data/reference/offer_codes.csv (all UNCONFIRMED until the placement office signs off)
@@ -95,12 +97,12 @@ peer_recency_weights:
 prior_shrinkage_k: 30
 
 # MIT pay bar (placement cell, 9 Dec 2026). Used to label companies, never to change scores.
-# Placement: CS-related branches 7 LPA+; core engineering 5-6 LPA+ (5-6 = borderline).
+# Placement: CS-related branches 7 LPA+; core engineering 6 LPA+ (confirmed 9 Dec 2026).
 # Internship: stipend Rs 30,000/month+ and 8 LPA+ for the placement that follows it.
 # ITES / mass recruiting companies (offer code ITES/MRC) count as visits but are not priority targets.
 target_criteria:
   cs_ctc_lpa: 7
   core_ctc_lpa: 6
-  core_borderline_ctc_lpa: 5
+  core_borderline_ctc_lpa: 6                # placement cell 9 Dec 2026: core bar is 6 LPA (no borderline band)
   internship_stipend_pm: 30000
   internship_ppo_ctc_lpa: 8

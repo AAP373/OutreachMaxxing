@@ -15,6 +15,11 @@ from . import funding_news, jsearch, phantombuster, serpapi
 
 
 def _load_master(root):
+    """Enrichment works from the ranked target list (has domains); falls back to the master."""
+    t = os.path.join(root, "out", "datasets", "enrichment_targets.csv")
+    if os.path.exists(t):
+        with open(t, encoding="utf-8") as f:
+            return [{**r, "name": r["search_name"]} for r in csv.DictReader(f)]
     p = os.path.join(root, "out", "company_master.csv")
     if not os.path.exists(p):
         return []
@@ -40,28 +45,31 @@ def run_enrichment(cfg, root):
         for row in master:
             key = norm_key(row["name"])
             have = facts.get(key, {})
-            stale = [f for f in fields if is_stale(have.get(f), ttl.get(f, 30))]
+            searched = {r["field"]: r for r in (have.get("_status") or {}).get("value", []) if r.get("fetched_at")}
+            stale = [f for f in fields if is_stale(have.get(f), ttl.get(f, 30))
+                     and is_stale(searched.get(f), ttl.get(f, 30))]  # a recent 'not found' also counts as checked
             if stale:
-                picked.append((row["name"], key, stale))
+                picked.append((row["name"], key, stale, row.get("domain") or None))
             if len(picked) >= cfg["enrichment_batch_size"]:
                 break
         return picked
 
     if jsearch.available():
-        for name, key, want in todo(["active_hiring", "job_posts_30d"]):
+        for name, key, want, dom in todo(["active_hiring", "job_posts_30d"]):
             try:
-                append_facts(cache, [{"company": name, **f} for f in jsearch.fetch(name, key)])
+                append_facts(cache, [{"company": name, **f} for f in
+                                     jsearch.fetch(name, key, domain=dom, pages=cfg.get("jsearch_pages", 2))])
             except Exception as e:
                 log.append(f"jsearch {name}: {e}")
     if serpapi.available():
-        for name, key, want in todo(["hq_location", "employee_count", "industry"]):
+        for name, key, want, _ in todo(["hq_location", "employee_count", "industry"]):
             try:
                 append_facts(cache, [{"company": name, **f} for f in serpapi.fetch(name, key, want=want)])
             except Exception as e:
                 log.append(f"serpapi {name}: {e}")
     if phantombuster.available():
         try:
-            batch = [n for n, _, _ in todo(["alumni_count"])]
+            batch = [n for n, _, _, _ in todo(["alumni_count"])]
             append_facts(cache, phantombuster.facts_from_counts(phantombuster.collect(), batch))
             phantombuster.launch(batch[:10])
         except Exception as e:

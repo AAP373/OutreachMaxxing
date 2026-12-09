@@ -102,5 +102,10 @@ all ug branches,ALL,,exact,APPROVED-DEFAULT,
 ce,CS_IT,PICT,exact,APPROVED-DEFAULT,PICT has no civil dept; CE = Computer Engineering
 eec,CS_IT|ELECTRICAL,Thapar,exact,CONFIRMED,"Electrical and Computer Engineering (placement cell, 9 Dec 2026); counts for both CS/IT and Electrical"
 mec,MECHANICAL_ALLIED,Thapar,exact,CONFIRMED,"Mechatronics (placement cell, 9 Dec 2026)"
-et,,Thapar,exact,UNKNOWN,"Thapar code; still unconfirmed (placement cell confirmed BT = Biotechnology, which already maps to Bio)"
+et,NOT_A_BRANCH,Thapar,exact,CONFIRMED,"ET = Engineering Trainee, a role not a branch (placement cell, 9 Dec 2026)"
 core branches,,,exact,UNKNOWN,Which branches count as core is not stated
+rai,CS_IT|MECHANICAL_ALLIED,Thapar,exact,VERIFIED-SOURCE,Robotics and Artificial Intelligence; offered jointly by Mechanical and CSE (Thapar UG admission programme list (BE/BTech programme codes); thapar.edu)
+evd,ELECTRONICS,Thapar,exact,VERIFIED-SOURCE,Electronics Engineering (VLSI Design and Technology) (Thapar UG admission programme list (BE/BTech programme codes))
+cca,CIVIL,Thapar,exact,VERIFIED-SOURCE,Civil Engineering with Computer Applications (Thapar UG admission programme list (BE/BTech programme codes))
+finance,NOT_A_BRANCH,Thapar,exact,APPROVED-DEFAULT,Not an engineering branch (finance programme); ignored for branch fit
+et,ELECTRONICS,MSRIT,exact,VERIFIED-SOURCE,Electronics and Telecommunication Engineering (msrit.edu department page)

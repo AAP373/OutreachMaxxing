@@ -20,6 +20,7 @@ Open `out/dashboard.html` in any browser. No server needed.
 | `data/raw/original/mit_internship/` | internship outcome sheets (Company, Stipend, Branches, Duration, CGPA, Total Offers) | |
 | `data/raw/original/mit_results/` | applied, shortlisted, offers, hires, rejected, converted, waitlisted per company and batch | start from `out/mit_results_template.csv` |
 | `data/raw/original/peers/` | peer-college workbook, one sheet per college | header row is found automatically; new sheets/colleges just work |
+| `data/raw/original/peer_sources/` | newer peer sources in their own format (VIT tracker, Thapar export, BITS Goa screenshots, PICT web table) | `python tools/build_peer_updates.py` turns them into `data/raw/derived/peers/peer_updates.xlsx`; superseded sheets are listed in `data/reference/peer_sheets.csv` |
 | `data/raw/original/outreach_db/` | the calling workbook (RAW_NUMBERS, CALL_LOG, …) | calls are matched to companies by phone number |
 | `data/raw/original/crm/` | CRM leads export CSV | |
 | `data/external/` | enrichment facts, long format: `company,field,value,source,fetched_at,url,confidence` | API results land in `api_cache.csv`; Fit-check exports go here too. **Any new field name is accepted.** |
@@ -33,6 +34,7 @@ Open `out/dashboard.html` in any browser. No server needed.
 
 ## Pay bar and reactivation
 * `config.yaml` → `target_criteria` holds the placement cell's pay bar (CS 7 LPA+, core 5–6 LPA+, internship Rs 30k/month + 8 LPA). Each company gets a `pay_bar` label; ITES/MRC companies are labelled mass recruiters. Labels never change scores.
+* `out/datasets/enrichment_targets.csv`: every company in rank order with search name, name variants, domain (+ confidence) and the API fields still missing — the input for `python run.py enrich`.
 * `out/reactivate.csv`: companies whose only current-batch drives are archived or competitions. They count as visits but have not actually come yet.
 
 ## Checking a build

@@ -19,6 +19,8 @@ def sha(p):
 
 
 def frames(path):
+    if path.lower().endswith((".jpg", ".jpeg", ".png", ".pdf")):
+        return  # images (e.g. screenshots) are hashed and listed; their transcription is profiled instead
     if path.endswith(".csv"):
         yield "(csv)", pd.read_csv(path, dtype=str, keep_default_na=False)
     else:

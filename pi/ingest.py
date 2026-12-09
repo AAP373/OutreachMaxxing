@@ -26,7 +26,9 @@ COMPETITION = re.compile(r"\b(season \d+|quest|hackathon|case challenge|innovati
 
 
 def _files(pattern):
-    return sorted(f for f in glob.glob(pattern) if not os.path.basename(f).startswith((".", "~$")))
+    """A glob, or a list of globs (e.g. original exports + derived sheets)."""
+    pats = pattern if isinstance(pattern, (list, tuple)) else [pattern]
+    return sorted({f for p in pats if p for f in glob.glob(p) if not os.path.basename(f).startswith((".", "~$"))})
 
 
 def _iso(v):
@@ -241,10 +243,17 @@ def read_peers(cfg, resolver, report, exc: Exceptions):
     colmap = {r["source_label"].strip().lower(): r["canonical"] for r in _ref(cfg, "colleges.csv")}
     rules = non_company_rules(cfg)
     current = set(cfg.get("policy", {}).get("peer_current_seasons", []))
+    superseded = [r for r in _ref(cfg, "peer_sheets.csv") if r.get("status", "").upper() == "SUPERSEDED"]
     for f in _files(cfg["inputs"]["peers"]):
         x = pd.ExcelFile(f)
         for sh in x.sheet_names:
             raw = pd.read_excel(f, sheet_name=sh, header=None, dtype=object)
+            sup = next((r for r in superseded if r["file_contains"] in os.path.basename(f) and r["sheet"] == sh), None)
+            if sup:
+                sheets.append({"sheet": sh, "status": f"superseded by {sup['superseded_by']} — read, not counted", "rows": len(raw)})
+                exc.add("peer", f"sheet superseded by {sup['superseded_by']}: {sup['note']}", "low",
+                        file=os.path.basename(f), sheet=sh, action="not counted (newer, fuller source for the same season)")
+                continue
             if sh in skip:
                 sheets.append({"sheet": sh, "status": "summary sheet — read, not used as company rows", "rows": len(raw)})
                 continue

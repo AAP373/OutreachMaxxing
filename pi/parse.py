@@ -275,8 +275,8 @@ def branch_families(text, college: str | None = None, overrides: dict | None = N
         tl = re.sub(r"\s+", " ", t.lower())
         first = re.split(r"[\s(]", tl, 1)[0]
         if college and ((college, tl) in per or (college, first) in per):
-            # a family cell may list several families, e.g. "CS_IT|ELECTRICAL"
-            fams.update(per.get((college, tl)) or per[(college, first)]); continue
+            # a family cell may list several families, e.g. "CS_IT|ELECTRICAL"; NOT_A_BRANCH tokens are dropped
+            fams.update(f for f in (per.get((college, tl)) or per[(college, first)]) if f != "NOT_A_BRANCH"); continue
         if (overrides or {}).get(college or "", {}).get(t):
             fams.add(overrides[college][t]); continue
         if (college or "", tl) in unknown or ("", tl) in unknown:

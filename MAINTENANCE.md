@@ -5,6 +5,7 @@
 2. Run `python tools/audit_sources.py`: it adds the new file to `audit/source_manifest.csv` (hash, size, sheets, rows) and keeps what you typed before. Fill in `owner` and `replaces_or_supplements` for the new line.
 3. Run, in this order:
    ```
+   python tools/build_peer_updates.py   # only when data/raw/original/peer_sources/ changed
    python run.py build
    python tools/validate.py          # must say "0 failed"
    python -m pytest -q tests
@@ -43,3 +44,9 @@ In `config.yaml` → `batches`, move `current` and `previous` forward, set `poli
 
 ## API enrichment (not tested yet)
 `python run.py enrich` calls the providers in `pi/enrich/` with keys from `.env`. These calls have **not** been run in this project yet. On the first real run, check `out/enrich_log.txt` and a sample of `data/external/api_cache.csv` by hand before trusting the hiring signal.
+
+## Adding a new peer-college source
+1. Save the file unchanged in `data/raw/original/peer_sources/` (screenshots: save the image and type it into a CSV next to it, checking the sheet's own totals).
+2. Add a function for it in `tools/build_peer_updates.py` that maps it to the standard columns (College, Year, Company, Role, Branches, CTC, Stipend, Internship/FTE/PPO, Offers/Hires, Source); leave missing columns empty.
+3. If it replaces an older sheet for the same college and season, add a row to `data/reference/peer_sheets.csv` (status SUPERSEDED) so offers are not counted twice.
+4. Run the refresh sequence above; check new branch codes in the report's "unmapped" table.

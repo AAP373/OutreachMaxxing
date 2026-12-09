@@ -22,13 +22,18 @@ CRM_SIGNAL = {"confirmed": 1.0, "jaf sent": 0.9, "follow up (call/mail)": 0.6, "
               "contacted (via phone)": 0.5, "on hold": 0.3, "declined": 0.1}
 
 
-def _best_domain(ev: dict):
+def _best_domain(ev: dict, key: str = ""):
     if not ev:
         return None
     def rank(item):
         d, srcs = item
         s_ = " ".join(srcs)
-        return (("crm_website" in s_) * 3 + ("logo_domain" in s_) * 2 + ("email_domain" in s_), d)
+        label = d.split(".")[0]
+        # source strength first; then a domain whose label is the plain company key beats a longer
+        # look-alike built from a role name (e.g. meesho.com over meeshosrassociate.com)
+        # work e-mails of 2+ contacts are the strongest proof, then the CRM website; logo URLs are often built from
+        # the drive name (e.g. nxphw.com for "NXP (HW)"), so they only break ties
+        return (("email_domain" in s_) * 3 + ("crm_website" in s_) * 2 + ("logo_domain" in s_), label == key, -len(d))
     return max(ev.items(), key=rank)[0]
 
 
@@ -91,10 +96,10 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext, 
         stips = [r["stipend"]["point"] for grp in ("mit", "mit_int", "peer") for r in g[grp] if r.get("stipend")]
         offers_peer = sum(r["offers"]["n"] for r in g["peer"] if r.get("offers"))
         offers_mitint = sum(r["offers"]["n"] for r in g["mit_int"] if r.get("offers"))
-        crm_hires = max([c["hires"] for c in crm_rows if c.get("hires")] or [0])
-        res_hires = sum(r.get("hires") or 0 for r in results.get(k, []))
-        any_offer_data = any(r.get("offers") for grp in ("peer", "mit_int") for r in g[grp]) or crm_hires or res_hires
-        offers_total = offers_peer + offers_mitint + max(crm_hires, res_hires) if any_offer_data else None
+        mit_hires, mit_hires_src = mit_hires_by_batch(crm_rows, results.get(k, []), cfg)
+        known_hires = [v for v in mit_hires.values() if v is not None]
+        any_offer_data = any(r.get("offers") for grp in ("peer", "mit_int") for r in g[grp]) or bool(known_hires)
+        offers_total = offers_peer + offers_mitint + sum(known_hires) if any_offer_data else None
         fams = sorted({f for grp in ("mit", "mit_int", "peer") for r in g[grp] for f in r.get("branch_fams", [])})
         role_fams = Counter(r["role_family"] for grp in ("mit", "peer") for r in g[grp] if r.get("role_family"))
         kinds = Counter(kd for grp in ("mit", "mit_int", "peer") for r in g[grp] for kd in r.get("offer_kinds", []))
@@ -122,7 +127,7 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext, 
             "mit_batches": batches, "mit_status": mit_status,
             "mit_cur_drives": len(cur_drives), "mit_prev_drives": len(prev_drives),
             "crm_status_cur": crm_cur_status,
-            "domain": _best_domain(domains.get(k, {})), "domain_evidence": domains.get(k, {}),
+            "domain": _best_domain(domains.get(k, {}), k), "domain_evidence": domains.get(k, {}),
             "peer_colleges_current": peer_cur, "peer_newest_season": newest,
             "mit_cur_archived_only": bool(cur_drives) and all(r.get("archived") for r in cur_drives),
             "mit_cur_competition_only": bool(cur_drives) and all("possible_competition" in r.get("flags", []) for r in cur_drives),
@@ -136,6 +141,7 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext, 
             "ctc_median": _med(ctcs), "ctc_max": max(ctcs) if ctcs else None, "ctc_n": len(ctcs),
             "stipend_median": _med(stips), "stipend_n": len(stips),
             "offers_known": offers_total,
+            "mit_hires": mit_hires, "mit_hires_source": mit_hires_src,
             "branch_fams": fams, "role_fams": [f for f, _ in role_fams.most_common()],
             "offer_kinds": [f for f, _ in kinds.most_common()],
             "contacts_in_db": o["contacts"] if o else 0,
@@ -152,6 +158,26 @@ def build_companies(cfg, resolver, mit, mit_int, peers, crm, odb, results, ext, 
         for c in companies.values():
             c["pay_bar"], c["intern_bar"] = pay_bar(c, tc)
     return companies
+
+
+def mit_hires_by_batch(crm_rows, results, cfg):
+    """Students MIT placed with the company, per batch. Placement-office results win; otherwise the CRM
+    'hires' column (= students finally selected, confirmed 9 Dec 2026). A CRM 0 is a real zero only for a
+    completed season with status Confirmed; elsewhere 0 can mean 'not recorded yet', so it stays unknown."""
+    complete = cfg.get("policy", {}).get("mit_complete_batch")
+    out, src = {}, {}
+    for r in results:
+        if r.get("batch") and r.get("hires") is not None:
+            out[r["batch"]] = out.get(r["batch"], 0) + r["hires"]; src[r["batch"]] = "placement-office results"
+    for c in crm_rows:
+        b, h = c.get("batch"), c.get("hires")
+        if not b or b in src or h is None:
+            continue
+        if h > 0:
+            out[b] = max(out.get(b) or 0, h); src[b] = "CRM hires"
+        elif complete and b <= complete and (c.get("status") or "").lower() == "confirmed":
+            out.setdefault(b, 0); src.setdefault(b, "CRM hires (0 in a completed season)")
+    return out, src
 
 
 def pay_bar(c, tc):

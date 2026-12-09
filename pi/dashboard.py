@@ -55,6 +55,7 @@ def _company_payload(c):
                 for f, v in c["external"].items() if f != "_status"},
         "extlog": (c["external"].get("_status") or {}).get("value", []),
         "dom": c.get("domain"), "pcc": c.get("peer_colleges_current", []), "pns": c.get("peer_newest_season", {}),
+        "mh": {str(b): n for b, n in sorted((c.get("mit_hires") or {}).items())},
         "pb": c.get("pay_bar"), "ib": c.get("intern_bar"), "mr": bool(c.get("mass_recruiter")),
         "arch": c.get("mit_cur_archived_only"), "comp_only": c.get("mit_cur_competition_only"),
         "conv": c.get("converted_contacts"), "rej": c.get("rejections"),

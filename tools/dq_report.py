@@ -40,6 +40,7 @@ def main():
     changed = [m["file"] for m in man if have.get(m["file"]) != m["sha256_16"]]
     codes = list(csv.DictReader(open(os.path.join(ROOT, "data", "reference", "offer_codes.csv"), encoding="utf-8")))
     unconf = [c["code"] for c in codes if c["status"] != "CONFIRMED"]
+    hires_n = sum(1 for m in master if m.get("mit_hires"))
     gates = [
         ("Original source files unchanged since audit", not changed, f"{len(man) - len(changed)}/{len(man)} files match the SHA-256 in audit/source_manifest.csv" + (f"; changed/missing: {', '.join(changed)}" if changed else "")),
         ("No company dropped for missing data", len(master) == h["companies_total"], f"{len(master)} companies in master"),
@@ -47,7 +48,7 @@ def main():
         ("Dashboard figures match the master", tests and all(t["result"] == "PASS" for t in tests), f"{sum(t['result'] == 'PASS' for t in tests)}/{len(tests)} browser tests pass" if tests else "browser tests not run"),
         ("Offer-type codes confirmed by placement office", not unconf, f"{len(codes) - len(unconf)}/{len(codes)} codes CONFIRMED" + (f"; open: {', '.join(unconf)}" if unconf else "")),
         ("Identity review complete", h["identity"]["unresolved_pairs"] == 0, f"{h['identity']['unresolved_pairs']} look-alike pairs await a human decision"),
-        ("MIT outcome data (applied/offers/hires) loaded", h["mit_results"]["companies"] > 0, f"{h['mit_results']['companies']} companies — template in out/mit_results_template.csv"),
+        ("MIT students-selected counts loaded", hires_n > 0, f"{hires_n} companies have MIT selections (CRM 'hires'); applied/shortlisted counts not available"),
         ("External hiring signal covers the top of the ranking", h["component_coverage"]["active_hiring"] >= 0.05, f"active hiring known for {h['component_coverage']['active_hiring']:.1%} of companies"),
     ]
     md.append("## Release gates\n\nGates marked OPEN do not block using the dashboard, but every score that depends on them carries lower confidence.\n\n")

@@ -73,8 +73,8 @@ def test_branch_mapping():
     assert branch_families("Electrical and Electronics Engineering, Electronics and Instrumentation Engineering")[0] == ["ELECTRICAL", "ELECTRONICS"]
     assert branch_families("Computer and Communication Engineering")[0] == ["CS_IT"]
     fams, unm = branch_families("EEC, MEC, ET, COE", "Thapar")
-    # EEC (Electrical and Computer) and MEC (Mechatronics) confirmed 9 Dec 2026; ET is still unknown and not guessed
-    assert fams == ["CS_IT", "ELECTRICAL", "MECHANICAL_ALLIED"] and unm == ["ET"]
+    # EEC (Electrical and Computer) and MEC (Mechatronics) confirmed 9 Dec 2026; ET = Engineering Trainee, not a branch
+    assert fams == ["CS_IT", "ELECTRICAL", "MECHANICAL_ALLIED"] and unm == []
     assert branch_families("CE, E&TC", "PICT")[0] == ["CS_IT", "ELECTRONICS"]
 
 
@@ -107,3 +107,22 @@ def test_pay_bar():
     assert pay_bar({**base, "ctc_median": 12, "mass_recruiter": True}, tc)[0] == "Mass recruiter (ITES/MRC)"
     assert pay_bar({**base, "ctc_median": 9, "stipend_median": 40000}, tc)[1] == "Meets internship bar"
     assert pay_bar({**base, "ctc_median": 6, "stipend_median": 40000}, tc)[1] == "Stipend meets; placement CTC below bar"
+
+
+def test_mit_hires_from_crm():
+    from pi.model import mit_hires_by_batch
+    cfg = {"policy": {"mit_complete_batch": 2026}}
+    crm = [{"batch": 2026, "hires": 12, "status": "Confirmed"}, {"batch": 2027, "hires": 0, "status": "Confirmed"},
+           {"batch": 2025, "hires": 0, "status": "Confirmed"}, {"batch": 2026, "hires": 0, "status": "Prospective"}]
+    out, src = mit_hires_by_batch(crm, [], cfg)
+    assert out == {2026: 12, 2025: 0}            # 2027 is still running, so its 0 stays unknown
+    out, src = mit_hires_by_batch(crm, [{"batch": 2026, "hires": 15}], cfg)
+    assert out[2026] == 15 and src[2026] == "placement-office results"
+
+
+def test_jsearch_employer_match():
+    from pi.enrich.jsearch import _employer_matches
+    assert _employer_matches("Amazon Development Centre India", "amazon", None, None)
+    assert _employer_matches("Walmart Global Tech India", "walmart", None, None)
+    assert not _employer_matches("Ola Electric", "ola", None, None)        # short keys need an exact match
+    assert _employer_matches("Zomato Ltd", "eternal", "zomato.com", "https://www.zomato.com")

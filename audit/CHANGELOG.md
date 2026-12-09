@@ -2,6 +2,19 @@
 
 Every change is also in git (`git log`, `git diff f864e3f..HEAD`). Issue IDs refer to `audit/issue_register.csv`.
 
+## v0.4 — 9 Dec 2026 (latest peer data, CRM selections, API-ready dataset)
+- New peer sources stored unchanged in `data/raw/original/peer_sources/`; `tools/build_peer_updates.py` turns them into standard sheets in `data/raw/derived/peers/peer_updates.xlsx`:
+  - VIT 2025-26 (308 rows, 3,498 offers) — supersedes the older VIT sheet (same tracker and season; all 289 old companies included).
+  - Thapar 2026-27 (110 rows, 832 selected) — compensation text split into CTC / stipend; USD amounts kept in USD; "UPDATED" types and CTCs used.
+  - BITS Goa 2024-25 (77 rows, 203 offers) and 2026-27 (93 rows, 202 offers) — typed from screenshots; offer totals match the sheets' own totals exactly. Names cut off in the screenshots are noted per row.
+  - PICT 2025-26 from pict.live (110 drives, 591 offers, total matches the site's footer) — supersedes the older PICT sheet (same data, OCR misspellings fixed, offers per branch added).
+- Superseded sheets are listed in `data/reference/peer_sheets.csv`, logged in the exceptions and not counted, so no offers are double-counted.
+- CRM `hires` = students finally selected (placement cell): used as MIT selections per batch (`mit_hires`). A CRM 0 counts as a real zero only for a completed season with status Confirmed. 241 companies now have MIT selection counts; they feed volume and the results template.
+- Core pay bar set to 6 LPA (no borderline band).
+- Branch codes: Thapar RAI (CS/IT + Mechanical), EVD (Electronics), CCA (Civil), FINANCE (not a branch), ET (not a branch at Thapar); MSRIT ET = Electronics and Telecommunication (from the colleges' own programme lists).
+- API readiness: `out/datasets/enrichment_targets.csv` (ranked search names, name variants, domain + confidence, missing API fields, already-searched fields). JSearch: 2 pages, employer matched by name, longer-name prefix (5+ character keys) or company domain; zero matches saved as "not found", never as "not hiring"; a recent "not found" is not re-queried. Company domain now prefers e-mail / website evidence over logo URLs. **APIs still untested (no keys).**
+- Every machine builds identical outputs (deterministic tie-breaks).
+
 ## v0.3 — 9 Dec 2026 (placement-cell answers)
 - Offer codes confirmed (P, 8I, 7I, SI, ITES/MRC); internship durations removed from labels because they were not stated (DQ-010).
 - ITES/MRC drives mark a company as a mass recruiter: still a visit, labelled as not a priority target.

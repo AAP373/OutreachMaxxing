@@ -498,7 +498,7 @@ function openCompany(k) {
     <div style="margin:6px 0 10px">${statusChip(c.ms)} ${c.tier ? `<span class="chip">CRM tier: ${esc(c.tier)}</span>` : ""} ${c.own ? `<span class="chip">Owner: ${esc(c.own)}</span>` : ""} ${c.ind ? `<span class="chip">${esc(c.ind)}</span>` : ""}${c.dom ? ` <span class="chip" title="Company domain found in our own data">${esc(c.dom)}</span>` : ""}${c.arch ? ` <span class="chip lapsed" title="Every current-season drive is marked Archived in the export">archived drive only</span>` : ""}</div>
     <div class="grid2">
       <div><div class="muted small">Rank / score</div><div class="verdict">#${c.r} · ${c.s.toFixed(1)}</div><div class="muted small">Confidence ${Math.round(c.cf * 100)}%${c.crmS != null ? ` · CRM's own score ${c.crmS}` : ""}</div></div>
-      <div><div class="muted small">Known numbers</div><div>CTC ${c.ctc != null ? `${fmtCTC(c.ctc)} LPA median (${c.ctcn} pt${c.ctcn > 1 ? "s" : ""}, max ${fmtCTC(c.ctcx)})` : NA} · Stipend ${fmtSt(c.st)} · Offers ${fmtN(c.off)}</div></div>
+      <div><div class="muted small">Known numbers</div><div>CTC ${c.ctc != null ? `${fmtCTC(c.ctc)} LPA median (${c.ctcn} pt${c.ctcn > 1 ? "s" : ""}, max ${fmtCTC(c.ctcx)})` : NA} · Stipend ${fmtSt(c.st)} · Offers ${fmtN(c.off)}${Object.keys(c.mh || {}).length ? ` · MIT selected ${Object.entries(c.mh).map(([b, n]) => b + ": " + n).join(", ")} <span class="small muted">(CRM hires)</span>` : ""}</div></div>
     </div>
     <h4>Score breakdown</h4>${compRows(c.comp)}
     <h4>Why</h4>${c.why.length ? `<ul class="why">${c.why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : `<p class="muted small">No supporting data yet.</p>`}
