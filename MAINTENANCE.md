@@ -50,3 +50,12 @@ In `config.yaml` → `batches`, move `current` and `previous` forward, set `poli
 2. Add a function for it in `tools/build_peer_updates.py` that maps it to the standard columns (College, Year, Company, Role, Branches, CTC, Stipend, Internship/FTE/PPO, Offers/Hires, Source); leave missing columns empty.
 3. If it replaces an older sheet for the same college and season, add a row to `data/reference/peer_sheets.csv` (status SUPERSEDED) so offers are not counted twice.
 4. Run the refresh sequence above; check new branch codes in the report's "unmapped" table.
+
+## Encrypted files (git-crypt)
+Files derived from placement data (`audit/baseline/`, `audit/ranking_validation.md`, `audit/source_profile.md`,
+`data/reference/aliases.csv`, `data/reference/alias_review.csv`, `data/external/research_*.csv`) are encrypted on
+GitHub; see `.gitattributes`. Raw exports (`data/raw/`) and outputs (`out/`) are never committed at all.
+- New machine: clone, then `git-crypt unlock path\to\OutreachMaxxing.gitcrypt.key`. Without the key those files are unreadable bytes.
+- Keep the key file outside the repo, with a second copy somewhere safe (a password manager or a private drive). Losing it means losing access to the encrypted files on GitHub.
+- Never commit the key. Install the safety hook once per clone: copy `tools/hooks/pre-commit` to `.git/hooks/pre-commit`.
+- The Claude Project's GitHub sync cannot read encrypted files; add those as knowledge files by hand if needed.

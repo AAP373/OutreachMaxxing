@@ -1,0 +1,8 @@
+# Files derived from placement data are encrypted on GitHub with git-crypt (AES-256).
+# They read as normal files only in a clone where `git-crypt unlock <keyfile>` was run.
+audit/baseline/** filter=git-crypt diff=git-crypt
+audit/ranking_validation.md filter=git-crypt diff=git-crypt
+audit/source_profile.md filter=git-crypt diff=git-crypt
+data/reference/alias_review.csv filter=git-crypt diff=git-crypt
+data/reference/aliases.csv filter=git-crypt diff=git-crypt
+data/external/research_*.csv filter=git-crypt diff=git-crypt

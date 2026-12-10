@@ -106,3 +106,8 @@ target_criteria:
   core_borderline_ctc_lpa: 6                # placement cell 9 Dec 2026: core bar is 6 LPA (no borderline band)
   internship_stipend_pm: 30000
   internship_ppo_ctc_lpa: 8
+
+# Batch of each MIT internship sheet, as a graduating year (same convention as everywhere else: "2025-26" = 2026).
+# Placement cell, 9 Dec 2026: MIT_Internship_2025-26 is the 2025-26 batch.
+mit_internship_batches:
+  MIT_Internship_2025-26: 2026

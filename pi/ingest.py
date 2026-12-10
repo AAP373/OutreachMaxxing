@@ -195,6 +195,7 @@ def read_mit_internship(cfg, resolver, report, exc: Exceptions):
     recs = []
     for f in _files(cfg["inputs"]["mit_internship"]):
         label = re.sub(r"^[0-9a-f]{8}-", "", os.path.basename(f)).rsplit(".", 1)[0]
+        ib = (cfg.get("mit_internship_batches") or {}).get(label)  # graduating-year batch, as everywhere else
         d = pd.read_excel(f)
         d.columns = [str(c).strip() for c in d.columns]
         for i, r in d.iterrows():
@@ -210,8 +211,9 @@ def read_mit_internship(cfg, resolver, report, exc: Exceptions):
             fams, unm = branch_families(r.get("Branches"), cfg["college"])
             stip = parse_comp(r.get("Stipend"), "stipend", zero_means_undisclosed=False)
             recs.append({
-                "source": "mit_internship", "college": cfg["college"], "batch": None,
-                "batch_status": "UNKNOWN — not stated in source; ask placement office",
+                "source": "mit_internship", "college": cfg["college"], "batch": ib,
+                "batch_status": f"{ib} (placement cell: {label} is the {ib - 1}-{str(ib)[2:]} batch)" if ib else
+                                "UNKNOWN — not stated in source; ask placement office",
                 "season": None, "season_label": label, "company_raw": name, "key": key,
                 "role": None, "role_family": None, "ctc": None,
                 "stipend": stip if stip.get("point") is not None else None, "stipend_detail": stip,

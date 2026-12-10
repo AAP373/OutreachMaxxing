@@ -2,6 +2,13 @@
 
 Every change is also in git (`git log`, `git diff f864e3f..HEAD`). Issue IDs refer to `audit/issue_register.csv`.
 
+## v0.5 — 11 Dec 2026 (aliases, internship batch, encryption)
+- Placement-cell alias decisions (aliases.xlsx, 9 Dec 2026) imported with `tools/import_alias_decisions.py`: 241 SAME, 79 parent/subsidiary (kept separate), 60 DIFFERENT; the file is kept unchanged in `data/raw/original/reviews/`.
+- `tools/review_aliases.py` now groups SAME pairs into one company (a=b, b=c) and names the group by the reviewer's canonical choice; no pair marked different is merged through a chain (checked). 196 approved aliases; 3,144 → 2,972 companies.
+- 29 pairs still undecided (25 are new, mostly spellings from the BITS Goa screenshots); listed in `alias_review.csv`.
+- `MIT_Internship_2025-26` set to batch 2026 (placement cell: the 2025-26 batch), via `config.yaml` `mit_internship_batches`.
+- Files derived from placement data are encrypted with git-crypt (`.gitattributes`) and removed from all earlier commits; a pre-commit hook blocks committing them unencrypted.
+
 ## v0.4 — 9 Dec 2026 (latest peer data, CRM selections, API-ready dataset)
 - New peer sources stored unchanged in `data/raw/original/peer_sources/`; `tools/build_peer_updates.py` turns them into standard sheets in `data/raw/derived/peers/peer_updates.xlsx`:
   - VIT 2025-26 (308 rows, 3,498 offers) — supersedes the older VIT sheet (same tracker and season; all 289 old companies included).

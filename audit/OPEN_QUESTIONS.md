@@ -21,8 +21,7 @@ Until answered, the pipeline uses the safe default shown — it never guesses.
 ## Still open
 | # | Question | Why it matters | Safe default used now | Where the answer goes |
 |---|---|---|---|---|
-| 1 | 361 look-alike company pairs: same or different? (aliases file promised) | Duplicate or split companies | Kept separate | `data/reference/alias_review.csv` → `human_decision`, then `python tools/review_aliases.py` |
-| 2 | Which batch is `data/raw/original/mit_internship/610945a5-MIT_Internship_2025-26.xlsx`? | Can't use it for coming/lapsed without a batch | Evidence only | tell us; set in `config.yaml` |
+| 1 | 29 look-alike pairs still undecided (25 new, mostly BITS Goa spellings such as "Walmat", "Arceium", "Goldman") | Split companies | Kept separate | `data/reference/alias_review.csv` → `human_decision`, then `python tools/review_aliases.py` |
 | 3 | Is CTC 0 in NeoPAT always "not disclosed"? | Otherwise some low offers are hidden | Treated as not disclosed | `config.yaml` `mit_ctc_zero_means_undisclosed` |
 | 4 | Real figures for the 36 CTC values that look like monthly stipends, and the CTCs above 1 Cr | Compensation score and pay bar | Excluded / flagged | next NeoPAT export |
 | 5 | API keys (JSearch, SerpAPI, PhantomBuster) | Active hiring and growth | Not researched = no data | `.env`; **APIs not tested yet** |

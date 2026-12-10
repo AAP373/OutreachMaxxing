@@ -1,0 +1,14 @@
+#!/bin/sh
+# Refuse to commit encrypted-by-policy files when git-crypt is not set up in this clone,
+# so placement data never reaches GitHub in plaintext. Install: copy to .git/hooks/pre-commit
+if git config --get filter.git-crypt.clean >/dev/null 2>&1; then
+  exit 0
+fi
+bad=$(git diff --cached --name-only --diff-filter=ACMR | git check-attr --stdin filter | grep ': filter: git-crypt$' | cut -d: -f1)
+if [ -n "$bad" ]; then
+  echo "Blocked: these files must be encrypted, but git-crypt is not set up in this clone:" >&2
+  echo "$bad" | sed 's/^/  /' >&2
+  echo "Run 'git-crypt init' (first time) or 'git-crypt unlock <keyfile>', then commit again." >&2
+  exit 1
+fi
+exit 0

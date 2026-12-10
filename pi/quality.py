@@ -64,7 +64,7 @@ def write_quality_outputs(cfg, out, report, exc, mit_all, mit_int, peers_all, cr
                      "source_ref": r["source_ref"], "flags": r["flags"]})
     _w(os.path.join(ds, "peer_rows_normalised.csv"), prow)
     _w(os.path.join(ds, "mit_internship_normalised.csv"), [
-        {"company_raw": r["company_raw"], "company_key": r["key"], "batch": "UNKNOWN", "season_label": r["season_label"],
+        {"company_raw": r["company_raw"], "company_key": r["key"], "batch": r.get("batch") or "UNKNOWN", "season_label": r["season_label"],
          **_money_cols("stipend_pm", r["stipend_detail"]), "duration_months": r["duration_months"], "branches_raw": r["branches_raw"],
          "branch_families": r["branch_fams"], "min_cgpa": r["min_cgpa"], "offers": (r["offers"] or {}).get("n"), "row": r["row"]}
         for r in mit_int])

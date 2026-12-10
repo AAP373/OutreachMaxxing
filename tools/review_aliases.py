@@ -138,31 +138,42 @@ def main():
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
         w.writerows(rows)
-    # approved aliases: human SAME wins; else automatic SAME (domain); DIFFERENT/PARENT never
-    approved = []
+    # approved aliases: human SAME wins; else automatic SAME (domain); DIFFERENT / PARENT_SUBSIDIARY never merge.
+    # SAME pairs are grouped (a=b, b=c -> one company); the group's name is the key reviewers picked as
+    # canonical most often, then the most-used key.
+    parent = {}
+
+    def find(k):
+        parent.setdefault(k, k)
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+    same, votes, info = [], defaultdict(int), {}
     for r in rows:
         dec = (r.get("human_decision") or r["decision"]).upper()
         if dec != "SAME":
             continue
-        can = r["canonical"]
-        other = r["key_b"] if can == r["key_a"] else r["key_a"]
-        approved.append({"alias": other, "canonical": can, "basis": "human review" if r.get("human_decision") else "shared company domain",
-                         "evidence": r["evidence"][:300], "approved_by": r.get("reviewer") or "automatic (domain rule)"})
-    # resolve chains a->b->c to the final canonical
-    target = {x["alias"]: x["canonical"] for x in approved}
-
-    def final(k, seen=()):
-        return final(target[k], seen + (k,)) if k in target and k not in seen else k
-    for x in approved:
-        x["canonical"] = final(x["canonical"])
-    approved = [x for x in approved if x["alias"] != x["canonical"]]
-    dedup = {}
-    for x in approved:
-        if x["alias"] in dedup and dedup[x["alias"]]["canonical"] != x["canonical"]:
-            raise SystemExit(f"Alias {x['alias']} points to two companies ({dedup[x['alias']]['canonical']}, "
-                             f"{x['canonical']}); resolve in alias_review.csv")
-        dedup.setdefault(x["alias"], x)
-    approved = list(dedup.values())
+        a, b = r["key_a"], r["key_b"]
+        parent[find(a)] = find(b)
+        votes[r["canonical"]] += 1
+        same.append(r)
+    groups = defaultdict(set)
+    for r in same:
+        for k in (r["key_a"], r["key_b"]):
+            groups[find(k)].add(k)
+    approved = []
+    for members in groups.values():
+        can = max(members, key=lambda k: (votes[k], counts.get(k, 0), -len(k)))
+        for r in same:
+            if find(r["key_a"]) != find(can):
+                continue
+            for k in (r["key_a"], r["key_b"]):
+                if k != can and k not in info:
+                    info[k] = {"alias": k, "canonical": can,
+                               "basis": "human review" if r.get("human_decision") else "shared company domain",
+                               "evidence": r["evidence"][:300], "approved_by": r.get("reviewer") or "automatic (domain rule)"}
+    approved = sorted(info.values(), key=lambda x: (x["canonical"], x["alias"]))
     with open(ALIASES, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["alias", "canonical", "basis", "evidence", "approved_by"])
         w.writeheader()
