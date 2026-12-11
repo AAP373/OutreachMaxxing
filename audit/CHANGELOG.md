@@ -2,6 +2,11 @@
 
 Every change is also in git (`git log`, `git diff f864e3f..HEAD`). Issue IDs refer to `audit/issue_register.csv`.
 
+## v0.5.1 — 11 Dec 2026 (group-company rule)
+- Placement-cell rule: role and spelling variants are the same company; separate companies of a big group (Tata Jewellery vs Tata Motors) hire separately and stay separate. The re-sent aliases file was identical to the 9 Dec one (stored as received).
+- Applied the rule to the 29 open pairs (26 decided, 3 left open: Aspectrati / Aspect Ratio Ai, Insightsoft / insightsoftware, Scaler / Scaler AI Labs) and reversed 6 earlier SAME decisions that merged group companies (Godrej & Boyce, Godrej Capital, Godrej Properties, L&T Infotech, Siemens Digital Industries Software, Siemens PLM). Each is marked "applied by Claude, to confirm" in `alias_review.csv`; decisions file in `data/raw/original/reviews/`.
+- 212 approved aliases; no pair marked different is merged through a chain.
+
 ## v0.5 — 11 Dec 2026 (aliases, internship batch, encryption)
 - Placement-cell alias decisions (aliases.xlsx, 9 Dec 2026) imported with `tools/import_alias_decisions.py`: 241 SAME, 79 parent/subsidiary (kept separate), 60 DIFFERENT; the file is kept unchanged in `data/raw/original/reviews/`.
 - `tools/review_aliases.py` now groups SAME pairs into one company (a=b, b=c) and names the group by the reviewer's canonical choice; no pair marked different is merged through a chain (checked). 196 approved aliases; 3,144 → 2,972 companies.

@@ -24,6 +24,8 @@ def norm(d):
     t = re.sub(r"\s+", " ", str(d or "")).strip().upper()
     if not t or t in ("UNRESOLVED", "DECISION", "NAN"):
         return None
+    if t in ("PARENT_SUBSIDIARY", "PARENT SUBSIDIARY"):
+        return "PARENT_SUBSIDIARY"
     if t.startswith("SAME"):
         return "SAME"
     if t.startswith("DIFFERENT") and "SUB" in t:
@@ -54,7 +56,10 @@ def main(path, reviewer):
             r["canonical"] = s["canonical"].strip()
         r["reviewer"] = reviewer
         r["review_date"] = "2026-12-09"
-        r["note"] = f"reviewer wrote: {str(s['decision']).strip()}"
+        r["note"] = str(s["note"]).strip() if isinstance(s.get("note"), str) and s["note"].strip() else \
+            f"reviewer wrote: {str(s['decision']).strip()}"
+        if isinstance(s.get("reviewer"), str) and s["reviewer"].strip():
+            r["reviewer"] = s["reviewer"].strip()
         stats["applied"] += 1
     with open(REVIEW, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields)
